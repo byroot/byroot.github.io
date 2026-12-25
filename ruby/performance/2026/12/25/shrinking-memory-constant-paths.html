@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>Shrinking Ruby Memory Part 1: Constant Paths | byroot’s blog</title>
+<meta name="generator" content="Jekyll v4.3.4" />
+<meta property="og:title" content="Shrinking Ruby Memory Part 1: Constant Paths" />
+<meta property="og:locale" content="en_US" />
+<meta name="description" content="If you follow Ruby-related news, you have likely seen Peter’s blog post about Ruby 4.1 being the most memory-efficient version of Ruby so far. The post covers my changes to reduce Hash memory usage, plus a handful of changes Peter and Luke made to make instruction sequences smaller. But between November and December, I also merged about 90 patches to shrink instruction sequences and associated structures, and I’d like to go into more detail here." />
+<meta property="og:description" content="If you follow Ruby-related news, you have likely seen Peter’s blog post about Ruby 4.1 being the most memory-efficient version of Ruby so far. The post covers my changes to reduce Hash memory usage, plus a handful of changes Peter and Luke made to make instruction sequences smaller. But between November and December, I also merged about 90 patches to shrink instruction sequences and associated structures, and I’d like to go into more detail here." />
+<link rel="canonical" href="https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html" />
+<meta property="og:url" content="https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html" />
+<meta property="og:site_name" content="byroot’s blog" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2026-12-25T10:00:00+00:00" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Shrinking Ruby Memory Part 1: Constant Paths" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","dateModified":"2026-12-25T10:00:00+00:00","datePublished":"2026-12-25T10:00:00+00:00","description":"If you follow Ruby-related news, you have likely seen Peter’s blog post about Ruby 4.1 being the most memory-efficient version of Ruby so far. The post covers my changes to reduce Hash memory usage, plus a handful of changes Peter and Luke made to make instruction sequences smaller. But between November and December, I also merged about 90 patches to shrink instruction sequences and associated structures, and I’d like to go into more detail here.","headline":"Shrinking Ruby Memory Part 1: Constant Paths","mainEntityOfPage":{"@type":"WebPage","@id":"https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html"},"url":"https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html"}</script>
+<!-- End Jekyll SEO tag -->
+<link rel="stylesheet" href="/assets/main.css">
+  <link rel="shortcut icon" type="image/png" href="/favicon.png"><link type="application/atom+xml" rel="alternate" href="https://byroot.github.io/feed.xml" title="byroot&apos;s blog" /></head>
+<body><header class="site-header" role="banner">
+
+  <div class="wrapper"><a class="site-title" rel="author" href="/">byroot&#39;s blog</a><nav class="site-nav">
+        <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+        <label for="nav-trigger">
+          <span class="menu-icon">
+            <svg viewBox="0 0 18 15" width="18px" height="15px">
+              <path d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.032C17.335,0,18,0.665,18,1.484L18,1.484z M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.032C17.335,6.031,18,6.696,18,7.516L18,7.516z M18,13.516C18,14.335,17.335,15,16.516,15H1.484 C0.665,15,0,14.335,0,13.516l0,0c0-0.82,0.665-1.483,1.484-1.483h15.032C17.335,12.031,18,12.695,18,13.516L18,13.516z"/>
+            </svg>
+          </span>
+        </label>
+
+        <div class="trigger"><a class="page-link" href="/about/">About</a></div>
+      </nav></div>
+</header>
+<main class="page-content" aria-label="Content">
+      <div class="wrapper">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+
+  <header class="post-header">
+    <h1 class="post-title p-name" itemprop="name headline">Shrinking Ruby Memory Part 1: Constant Paths</h1>
+    <p class="post-meta">
+      <time class="dt-published" datetime="2026-12-25T10:00:00+00:00" itemprop="datePublished">Dec 25, 2026
+      </time></p>
+  </header>
+
+  <div class="post-content e-content" itemprop="articleBody">
+    <p>If you follow Ruby-related news, you have likely seen Peter’s blog post about <a href="https://railsatscale.com/2026-12-19-ruby-4-1-is-the-most-memory-efficient-version-of-ruby/">Ruby 4.1 being the most memory-efficient version of Ruby so far</a>.
+The post covers <a href="/ruby/performance/2026/08/05/shrinking-ruby-hashes.html">my changes to reduce Hash memory usage</a>, plus a handful of changes Peter and Luke made to make instruction sequences smaller.
+But between November and December, I also merged about 90 patches to shrink instruction sequences and associated structures, and I’d like to go into more detail here.</p>
+
+<h2 id="nerd-snipping">Nerd Snipping</h2>
+
+<p>That stream of patches started with a good old <a href="https://xkcd.com/356/">nerd snipe</a>, when Richard Desmarais, who works at Gusto, opened <a href="https://bugs.ruby-lang.org/issues/22625">an issue on the Ruby tracker</a>
+to get some feedback on a handful of pull requests he created with Claude, aiming at reducing the footprint of instruction sequences.</p>
+
+<p>This quickly piqued my curiosity because, having worked on very large Ruby applications for way over a decade, and with memory usage being one of my areas of concern,
+I had long identified instruction sequences as a major contributor to Ruby memory usage, and tried various ways to shrink them, with only limited success.</p>
+
+<p>Back in 2020, I created <a href="https://github.com/Shopify/heap-profiler">the <code class="language-plaintext highlighter-rouge">heap-profiler</code> gem</a> to get an overview of what Shopify’s monolith heap was comprised of,
+and instruction sequences were the single biggest contributor to the heap size. I don’t remember the exact amount, and anyway it kept growing, but if I remember correctly,
+it was close to a gigabyte of memory.</p>
+
+<p>The application I now work on is about half the size, but there too, instruction sequences (<code class="language-plaintext highlighter-rouge">iseq</code>) top the leaderboard:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>Ruby 4.0.10
+Total: 1.35 GB (6751061 objects)
+
+memory by class
+-----------------------------------
+ 575.27 MB  &lt;iseq&gt; (IMEMO)
+ 163.49 MB  Hash
+ 127.54 MB  String
+ ...
+</code></pre></div></div>
+
+<p>So while the Fin/Intercom monolith isn’t particularly memory-constrained, I figured I could justify spending a few days delving into this again.
+At least long enough to start hitting diminishing returns.</p>
+
+<p>A bit of a spoiler: I didn’t hit diminishing returns as fast as I thought, and the couple of days turned into a couple of weeks, and I stopped more because of the approaching 4.1 release,
+rather than because of diminishing returns.
+In the end, on Ruby 4.1, the ISeq memory footprint is almost 50% smaller, and overall memory usage is ~28% smaller for our application:</p>
+
+<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>Ruby 4.1.0
+Total: 969.42 MB (6565507 objects)
+
+memory by class
+-----------------------------------
+ 298.80 MB  &lt;iseq&gt; (IMEMO)
+ 106.89 MB  String
+  98.92 MB  Hash
+...
+</code></pre></div></div>
+
+<p>But it’s important to note that this is only for a single process. Since Ruby is predominantly deployed with preforking servers, a significant part of that
+memory ends up being shared across processes, so in terms of actual memory usage in production, it can vary widely.</p>
+
+<p>In the example above, we use ~363MiB less, but if that memory was perfectly shared with Copy-on-Write, the actual memory saving for a deployment using
+64 workers would only be roughly 6MiB, much less impressive.
+At least initially, ISeqs were designed to be Copy-on-Write (CoW) friendly, in practice, though, since CoW works with a granularity of a single memory page (typically 4KiB)
+and since you have no control over how allocations are placed on the heap, at least some ISeqs would end up copied over simply because they’d be located in the same
+page as some other mutable allocation.</p>
+
+<p>But I keep mentioning ISeqs, and I didn’t even take the time to explain what they are.</p>
+
+<h2 id="what-are-iseqs">What Are ISeqs?</h2>
+
+<p>Instruction Sequences are the Ruby name for what many other languages refer to as “bytecode”.
+In order to execute source code, Ruby first parses it, then compiles it into bytecode that targets the Ruby Virtual Machine.
+Each executable unit (method, proc, etc.) is turned into an ISeq object:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="n">iseq</span> <span class="o">=</span> <span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="p">.</span><span class="nf">compile</span><span class="p">(</span><span class="s2">"1 + 1"</span><span class="p">)</span>
+<span class="o">=&gt;</span> <span class="o">&lt;</span><span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="ss">:&lt;</span><span class="n">compiled</span><span class="o">&gt;</span><span class="err">@</span><span class="o">&lt;</span><span class="n">compiled</span><span class="o">&gt;</span><span class="p">:</span><span class="mi">1</span><span class="o">&gt;</span>
+<span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="n">iseq</span><span class="p">.</span><span class="nf">disasm</span>
+<span class="o">==</span> <span class="ss">disasm: </span><span class="c1">#&lt;ISeq:&lt;compiled&gt;@&lt;compiled&gt;:1 (1,0)-(1,5)&gt;</span>
+<span class="mo">0000</span> <span class="n">putobject_INT2FIX_1_</span>                                             <span class="p">(</span>   <span class="mi">1</span><span class="p">)[</span><span class="no">Li</span><span class="p">]</span>
+<span class="mo">0001</span> <span class="n">putobject_INT2FIX_1_</span>
+<span class="mo">0002</span> <span class="n">opt_plus</span>                               <span class="o">&lt;</span><span class="n">calldata!mid</span><span class="p">:</span><span class="o">+</span><span class="p">,</span> <span class="n">argc</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span> <span class="no">ARGS_SIMPLE</span><span class="o">&gt;</span><span class="p">[</span><span class="no">CcCr</span><span class="p">]</span>
+<span class="mo">0004</span> <span class="n">leave</span>
+</code></pre></div></div>
+
+<p>But these objects don’t only hold the bytecode, they also keep quite a lot of metadata about it, such as how many arguments are accepted, the source code path and line number, etc.
+For smaller methods, the metadata actually uses way more memory than the actual bytecode.</p>
+
+<p>For example, on Ruby 4.0, the smallest possible ISeq, an empty script, only has two instructions (so <code class="language-plaintext highlighter-rouge">16B</code>), but with the metadata that totals to <code class="language-plaintext highlighter-rouge">464B</code>.</p>
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="n">iseq</span> <span class="o">=</span> <span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="p">.</span><span class="nf">compile</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
+<span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="n">iseq</span><span class="p">.</span><span class="nf">disasm</span>
+<span class="o">==</span> <span class="ss">disasm: </span><span class="c1">#&lt;ISeq:&lt;compiled&gt;@&lt;compiled&gt;:1 (1,0)-(1,0)&gt;</span>
+<span class="mo">0000</span> <span class="n">putnil</span>                                                           <span class="p">(</span>   <span class="mi">1</span><span class="p">)</span>
+<span class="mo">0001</span> <span class="n">leave</span>
+<span class="o">&gt;&gt;</span> <span class="no">ObjectSpace</span><span class="p">.</span><span class="nf">memsize_of</span><span class="p">(</span><span class="n">iseq</span><span class="p">)</span>
+<span class="o">=&gt;</span> <span class="mi">464</span>
+</code></pre></div></div>
+
+<p>And even that is underestimating the actual memory usage, because the bytecode might reference some other objects.
+For instance, if the method calls other methods, each call might have an associated “call info” and “call cache” object that <code class="language-plaintext highlighter-rouge">ObjectSpace.memsize_of</code> doesn’t account for.</p>
+
+<p>This is why ISeqs are such a large portion of big applications’ heap, as you add more code, directly in the application or via dependencies, you fill the heap with lots of ISeq objects.
+And since Ruby is a dynamic language, it can’t perform dead code elimination, so regardless of whether the code is used or not, it has to be in memory.</p>
+
+<p>To give you an idea of the sheer amount of data Ruby keeps even for an empty method, here’s a schema of the C structs that compose an ISeq.
+Don’t worry, there’s no need to understand any of it, I’ll explain the purpose of each field as needed when we come to it.</p>
+
+<p><img src="/assets/articles/iseq-memory/iseq-layout.svg" alt="" /></p>
+
+<p>Another reason why <code class="language-plaintext highlighter-rouge">ObjectSpace.memsize_of</code> is underestimating the actual memory usage is because it only accounts for the memory that was requested from <code class="language-plaintext highlighter-rouge">malloc</code>, but allocators almost always need more memory than
+what is requested.
+Either because they keep some metadata around to be able to later free that memory, or because they round up the requested size so it fits from predetermined sizes.
+So when a C structure like Ruby’s ISeq is split across multiple mallocs, the allocator “waste” can add up quickly.</p>
+
+<p>Now let’s dig into the first patch.</p>
+
+<h2 id="constant-references">Constant References</h2>
+
+<p>The <a href="https://github.com/ruby/ruby/pull/20076">first patch from Richard I reviewed</a> had to do with constant references.</p>
+
+<p>Since Ruby 3.2, when you reference a constant, the compiler generates an <code class="language-plaintext highlighter-rouge">opt_getconstant_path</code> instruction:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="p">.</span><span class="nf">compile</span><span class="p">(</span><span class="s1">'Foo::Bar::Baz'</span><span class="p">).</span><span class="nf">disasm</span>
+<span class="o">==</span> <span class="ss">disasm: </span><span class="c1">#&lt;ISeq:&lt;compiled&gt;@&lt;compiled&gt;:1 (1,0)-(1,18)&gt;</span>
+<span class="mo">0000</span> <span class="n">opt_getconstant_path</span>                   <span class="o">&lt;</span><span class="n">ic</span><span class="p">:</span><span class="mi">0</span> <span class="no">Foo</span><span class="o">::</span><span class="no">Bar</span><span class="o">::</span><span class="no">Baz</span><span class="o">&gt;</span>      <span class="p">(</span>   <span class="mi">1</span><span class="p">)[</span><span class="no">Li</span><span class="p">]</span>
+<span class="mo">0004</span> <span class="n">leave</span>
+</code></pre></div></div>
+
+<p>That’s an optimized instruction <a href="https://github.com/ruby/ruby/pull/6187">that was introduced by John Hawthorn</a>.
+Prior to it, every reference would generate <code class="language-plaintext highlighter-rouge">2 + 2 * N</code> instructions, with N being the number of segments:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">puts</span> <span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="p">.</span><span class="nf">compile</span><span class="p">(</span><span class="s1">'Foo::Bar::Baz'</span><span class="p">).</span><span class="nf">disasm</span>
+<span class="o">==</span> <span class="ss">disasm: </span><span class="c1">#&lt;ISeq:&lt;compiled&gt;@&lt;compiled&gt;:1 (1,0)-(1,13)&gt; (catch: FALSE)</span>
+<span class="mo">0000</span> <span class="n">opt_getinlinecache</span>                     <span class="mi">17</span><span class="p">,</span> <span class="o">&lt;</span><span class="n">is</span><span class="p">:</span><span class="mi">0</span><span class="o">&gt;</span>                <span class="p">(</span>   <span class="mi">1</span><span class="p">)[</span><span class="no">Li</span><span class="p">]</span>
+<span class="mo">0003</span> <span class="n">putobject</span>                              <span class="kp">true</span>
+<span class="mo">0005</span> <span class="n">getconstant</span>                            <span class="ss">:Foo</span>
+<span class="mo">0007</span> <span class="n">putobject</span>                              <span class="kp">false</span>
+<span class="mo">000</span><span class="mi">9</span> <span class="n">getconstant</span>                            <span class="ss">:Bar</span>
+<span class="mo">0011</span> <span class="n">putobject</span>                              <span class="kp">false</span>
+<span class="mo">0013</span> <span class="n">getconstant</span>                            <span class="ss">:Baz</span>
+<span class="mo">0015</span> <span class="n">opt_setinlinecache</span>                     <span class="o">&lt;</span><span class="n">is</span><span class="p">:</span><span class="mi">0</span><span class="o">&gt;</span>
+<span class="mo">0017</span> <span class="n">leave</span>
+</code></pre></div></div>
+
+<p>So John coalesced these into a single instruction, and stored the constant path (<code class="language-plaintext highlighter-rouge">Foo::Bar::Baz</code>) as a NULL-terminated
+list referenced by the constant cache (<code class="language-plaintext highlighter-rouge">&lt;ic:0&gt;</code> / <code class="language-plaintext highlighter-rouge">struct iseq_inline_constant_cache</code>):</p>
+
+<p><img src="/assets/articles/iseq-memory/constant-cache.svg" alt="" /></p>
+
+<p>The main motivator for that change was performance, not memory.
+In terms of memory, it was mostly neutral. The actual bytecode shrank significantly, but these new <code class="language-plaintext highlighter-rouge">segments</code> buffers made it roughly even, at <code class="language-plaintext highlighter-rouge">8B</code> per segment, plus <code class="language-plaintext highlighter-rouge">8B</code> for the NULL terminator.</p>
+
+<p>What Richard identified was that it’s fairly common for the same constant reference to be repeated many times, hence, deduplicating them could save a significant amount of memory,
+so what they suggested was “simply” to deduplicate them.</p>
+
+<p>When parsing and compiling a constant reference in Ruby code, instead of immediately allocating a new <code class="language-plaintext highlighter-rouge">segments</code> buffer, we’d first look into a global hash, and if we found an existing equal buffer,
+we’d increment its counter and reference it directly.</p>
+
+<p>I must say I wasn’t a big fan of this solution.</p>
+
+<p>It was effective at reducing memory usage, of course, but a bit too narrow-minded and unimaginative, which I must say is quite typical of (non-trivial) LLM patches I receive on my projects.
+Don’t get me wrong, what LLMs can get done is nothing short of impressive, but I think this is a good example of how they still fall short,
+because they essentially have tunnel vision on the goal they’ve been given and won’t necessarily consider cross-cutting concerns unless prompted to do so, so you kinda still need someone with a good understanding in the loop.</p>
+
+<p>But anyways, the problem with that solution, in my opinion, is that reference counting and interning are a pain when parallelism is involved, which is now something we have to concern ourselves with because of Ractors,
+and you can see <a href="https://github.com/ruby/ruby/pull/20076/changes/18845e9594db67405b4c0c18b0d172ce35a93f09">in the first version of the patch</a>, that it had to acquire the VM lock every time a constant segment was allocated.</p>
+
+<p>Not that it was the end of the world, but if you’ve read my posts about unlocking Ractors, you know the path forward is to reduce the number of <code class="language-plaintext highlighter-rouge">RB_VM_LOCKING()</code> blocks, not add more.</p>
+
+<p>So I went through a few rounds of review, suggesting turning these <code class="language-plaintext highlighter-rouge">const_segment</code> structs into Ruby objects so that they’d be managed by the GC rather than being reference counted.
+I also suggested an old idea I had a few years back, which was that instead of being NULL-terminated lists, constant references should be nodes in a tree, exactly like what we do for object shapes,
+the assumption being that many constant references share the same prefixes.</p>
+
+<p>But ultimately, these rounds of review felt like vibecoding with extra steps, so I figured it was better to work on an acceptable solution myself than to continue wasting Richard’s time.</p>
+
+<h2 id="short-ids">Short IDs</h2>
+
+<p>Concurrently with Richard’s pull requests, I was working on a small patch to make object shapes smaller, by compressing IDs.</p>
+
+<p>The <code class="language-plaintext highlighter-rouge">ID</code> type is the internal VM counterpart to Ruby Symbols.
+Whenever a Symbol is used internally in the VM, e.g., as a class or method name, its associated <code class="language-plaintext highlighter-rouge">ID</code> is created, making the symbol immortal.</p>
+
+<p>An <code class="language-plaintext highlighter-rouge">ID</code> is 8 bytes (64 bits) large, but in practice only 36 bits are used, and out of these, 4 are just tag bits that can be recomputed or retrieved elsewhere.</p>
+
+<p><img src="/assets/articles/iseq-memory/id-bits.svg" alt="" /></p>
+
+<p>The only really important part is the 32 bit <code class="language-plaintext highlighter-rouge">serial</code>, which is just a monotonically increasing index into a global array:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">def</span> <span class="nf">SYM2ID</span><span class="p">(</span><span class="n">symbol</span><span class="p">)</span>
+  <span class="vg">$ids</span><span class="p">[</span><span class="n">symbol</span><span class="p">]</span> <span class="o">||=</span> <span class="k">begin</span>
+    <span class="n">serial</span> <span class="o">=</span> <span class="vg">$next_serial</span>
+    <span class="vg">$next_serial</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="n">serial</span>
+  <span class="k">end</span>
+<span class="k">end</span>
+</code></pre></div></div>
+
+<p>An <code class="language-plaintext highlighter-rouge">ID</code> only contains that 32-bit serial number, and then 1 bit to tell whether that ID was created from a dynamic symbol (<code class="language-plaintext highlighter-rouge">"foo".to_sym</code>) or a static one (<code class="language-plaintext highlighter-rouge">:foo</code>),
+as it is required to be able to turn an <code class="language-plaintext highlighter-rouge">ID</code> back into a <code class="language-plaintext highlighter-rouge">Symbol</code> instance.</p>
+
+<p>The 3 other bits of tagging are just denormalization. The VM often needs to check if an <code class="language-plaintext highlighter-rouge">ID</code> adheres to some rules such as being a valid constant name, or a valid instance variable name.
+This saves having to look up the actual Ruby string that is backing the Symbol. Instead, we can just check if a certain bit is set on the ID.</p>
+
+<p>At that point, shapes were <code class="language-plaintext highlighter-rouge">32B</code> large, but with <code class="language-plaintext highlighter-rouge">5B</code> of padding:</p>
+
+<p><img src="/assets/articles/iseq-memory/shape-before.svg" alt="" /></p>
+
+<p>So if I could reclaim <code class="language-plaintext highlighter-rouge">3B</code> somewhere, I could shrink them to <code class="language-plaintext highlighter-rouge">24B</code>.</p>
+
+<p>That’s where I figured <a href="https://github.com/ruby/ruby/pull/20171">I could only store the <code class="language-plaintext highlighter-rouge">serial</code> instead of the entire <code class="language-plaintext highlighter-rouge">ID</code>, saving a full <code class="language-plaintext highlighter-rouge">4B</code></a>.
+That meant being a bit slower when the full <code class="language-plaintext highlighter-rouge">ID</code> was needed, but in the case of shapes, it’s only needed in rarely used code paths (e.g. <code class="language-plaintext highlighter-rouge">Object#instance_variables</code>):</p>
+
+<p><img src="/assets/articles/iseq-memory/shape-after.svg" alt="" /></p>
+
+<h2 id="immediate-constant-paths">Immediate Constant Paths</h2>
+
+<p>So what does this have to do with constant references?
+Well, since that patch was fresh in my head, it gave me an idea.</p>
+
+<p>In my experience, most constant references only have a few segments. e.g., <code class="language-plaintext highlighter-rouge">Rails.something</code> is much more common than <code class="language-plaintext highlighter-rouge">A::B::C::D.something</code>,
+but rather than spend time implementing a patch based solely on my assumption, I figured it would be better to validate it first.</p>
+
+<p>That’s where I figured there wasn’t much value in me spending a couple of hours writing a script to parse code and do statistics,
+so I decided to finally give an LLM a try, so it could write that script for me, and indeed, a few minutes later I had my confirmation:</p>
+
+<p><img src="/assets/articles/iseq-memory/const-path-segments.svg" alt="" /></p>
+
+<p>In the Intercom application and its dependencies, half of the constant references contained a single segment, which means we allocated a full <code class="language-plaintext highlighter-rouge">16B</code> buffer,
+referenced by an <code class="language-plaintext highlighter-rouge">8B</code> pointer, to store <code class="language-plaintext highlighter-rouge">4B</code> of useful data. Quite a lot of waste.</p>
+
+<p>The classic trick in this case, and you’ll see it mentioned many, many times in further patches, is pointer tagging.
+Because of alignment rules, the low 3 bits of pointers returned by <code class="language-plaintext highlighter-rouge">malloc</code> are guaranteed to be 0, so they can be used to “tag” the pointer
+to indicate whether it’s a real pointer to an allocated memory region, or an “immediate” value to be interpreted.</p>
+
+<p>That’s how Ruby objects are implemented in the VM: you have “real” objects like <code class="language-plaintext highlighter-rouge">Object.new</code> that are pointers to a memory region, and
+“immediate” objects like <code class="language-plaintext highlighter-rouge">1</code> that are tagged as <code class="language-plaintext highlighter-rouge">(1 &lt;&lt; 1) + 1 # =&gt; 3</code>.</p>
+
+<p>In the case of constant paths, my idea was to directly store the single <code class="language-plaintext highlighter-rouge">ID</code> composing the constant path as a tagged pointer
+instead of allocating the buffer, saving <code class="language-plaintext highlighter-rouge">16B</code> per constant reference in the process.</p>
+
+<p>But once I got that working, since constant paths with two segments were also quite common, I figured I could go a bit further,
+and instead of storing each segment as an <code class="language-plaintext highlighter-rouge">ID</code>, I could store its serial.</p>
+
+<p>But as mentioned, the problem with storing serials is that to get the original <code class="language-plaintext highlighter-rouge">ID</code> back, it costs a lookup in a table.
+In many cases that’s perfectly fine, but you’d rather not do this unless you are sure it’s not going to be needed in a hot path.</p>
+
+<p>But in the case of constant segments, 3 of the 4 metadata bits were always the same.
+Because to be part of a constant segment, a symbol must be a valid constant name. Hence we know the 3 bits are set to <code class="language-plaintext highlighter-rouge">RUBY_ID_CONST</code>.</p>
+
+<p>So that was a start, but if I wanted to pack two <code class="language-plaintext highlighter-rouge">ID</code> values in a tagged pointer, I needed to be able to fully pack an <code class="language-plaintext highlighter-rouge">ID</code> in just 31 bits (<code class="language-plaintext highlighter-rouge">31 * 2 + 2 =&gt; 64</code>).
+The second free bit would be used to store whether the constant reference is relative (<code class="language-plaintext highlighter-rouge">Foo</code>) or absolute (<code class="language-plaintext highlighter-rouge">::Foo</code>).</p>
+
+<p>So I needed to find a way to eliminate two more bits per <code class="language-plaintext highlighter-rouge">ID</code>.</p>
+
+<p>In an early version of my patch, what I did was simply to only generate an immediate if the two IDs had their two most significant bits unset.
+After all, before you’d get there, you’d need to generate over 1 billion symbols, and those symbols would need to be turned into an <code class="language-plaintext highlighter-rouge">ID</code>, meaning
+used as a method name or something along those lines.</p>
+
+<p>With a bit of napkin math, I figured to get there you’d need to use over 190GiB of memory, not quite a realistic use case, in the end,
+I decided that reducing serials to 29 bits<sup id="fnref:1"><a href="#fn:1" class="footnote" rel="footnote" role="doc-noteref">1</a></sup> would entirely eliminate the deoptimization path, leading to much simpler code.</p>
+
+<p>After that, “packed IDs” would be comprised of the ID’s <code class="language-plaintext highlighter-rouge">static</code> bit and then the 29-bit serial, allowing two of them to be packed in a single tagged pointer.</p>
+
+<p><img src="/assets/articles/iseq-memory/const-path-bits.svg" alt="" /></p>
+
+<p>In addition, since after that change, all constant names could be packed in <code class="language-plaintext highlighter-rouge">4B</code>, the original NULL-terminated list could also shrink from <code class="language-plaintext highlighter-rouge">8B</code> per entry to just <code class="language-plaintext highlighter-rouge">4B</code>.</p>
+
+<p>In total, this set of patches reclaimed about 13.5 MiB of ISeq memory footprint for Intercom and its dependencies, with no extra locks or global tables.
+For comparison, the initially proposed reference counting solution would have only saved 9 MiB.</p>
+
+<p>That’s why I called the original patch “unimaginative”<sup id="fnref:2"><a href="#fn:2" class="footnote" rel="footnote" role="doc-noteref">2</a></sup>.
+I’m far from an LLM connoisseur, so it’s very possible another model or harness would have suggested a solution as good or better than mine,
+but at least for now, I believe that there’s still a lot of value in human experience and understanding of the problem.
+They were definitely extremely valuable for my investigation, though.</p>
+
+<h2 id="side-benefits">Side Benefits</h2>
+
+<p>Another side benefit of ensuring that serials always have a few free bits is that I was able to simplify and shrink a very important data structure in the Ruby VM: <code class="language-plaintext highlighter-rouge">id_table</code>.
+It’s used a <strong>lot</strong> across the VM, it’s a fairly classic open addressed, unordered, hash-table, whose keys are IDs, and values are pointer sized (<code class="language-plaintext highlighter-rouge">8B</code>).</p>
+
+<p>Since the table knows the keys are always IDs, it uses the same trick I used in shapes and in constant paths. It actually only stores the 32bit serial, making that hash table
+more compact.</p>
+
+<p>Since it’s open addressed, it needs one bit per key to mark collisions, so its buffer was composed of three distinct regions: <code class="language-plaintext highlighter-rouge">values</code>, <code class="language-plaintext highlighter-rouge">keys</code> and <code class="language-plaintext highlighter-rouge">bitmap</code>.
+At one bit per key, on paper that bitmap was very negligible in terms of memory usage, nothing to really care about.</p>
+
+<p>But as I mentioned before, allocators don’t always hand you the exact size that was requested. They round up.
+And it turns out that when using the very popular <code class="language-plaintext highlighter-rouge">jemalloc</code>, this bitmap caused most instances of <code class="language-plaintext highlighter-rouge">id_table</code> to be promoted one size class higher:</p>
+
+<p><img src="/assets/articles/iseq-memory/id-table-before.svg" alt="" /></p>
+
+<p>But since now serials have some free bits, it was possible to get rid of the bitmap, and <a href="https://github.com/ruby/ruby/pull/20493">directly store the collision bit in the key</a>:</p>
+
+<p><img src="/assets/articles/iseq-memory/id-table-after.svg" alt="" /></p>
+
+<p>Overall, this small change saved <code class="language-plaintext highlighter-rouge">~9MiB</code> on Intercom, and incidentally, it made the <code class="language-plaintext highlighter-rouge">id_table</code> implementation way simpler since that was already how <code class="language-plaintext highlighter-rouge">id_table</code> worked on 32 bit architectures,
+where serials already had some free bits. So win-win.</p>
+
+<h2 id="general-32bit-ids">General 32bit IDs?</h2>
+
+<p>As a quick side note, while I was working on that patch, I kept thinking that it wouldn’t be too hard to make <code class="language-plaintext highlighter-rouge">ID</code> always <code class="language-plaintext highlighter-rouge">4B</code>.
+That would only require limiting serials to 28 bits, hence only allowing ~268M distinct IDs, or reclaiming one of the tag bits somehow.</p>
+
+<p>Since a lot of the VM internal structures store IDs, it could have some nice ripple effects.</p>
+
+<p>But I didn’t explore this much further, because that would have required a dev meeting discussion, and we were merely a month away
+from the Ruby 4.1 release.
+I’d like to explore it for 4.2 though.</p>
+
+<h2 id="reference-tree">Reference Tree</h2>
+
+<p>Once that patch landed, all paths with up to 2 segments were essentially free, and larger paths were half as large as they used to be,
+and given that paths with more than 2 segments are much less common, there wasn’t a ton of memory to save in iterating further.</p>
+
+<p>However, a nice consequence of turning constant paths into immediate values (or interning them), is that it makes them comparable by identity,
+which is a property I had an idea how to leverage for another optimization I had in mind for years.</p>
+
+<p>But this only has value if all constant paths were immediate, so I figured <a href="https://github.com/ruby/ruby/pull/20259">I’d implement the prefix tree idea</a> I suggested to Richard.</p>
+
+<p>There’s not a ton to say about that patch. It’s a classic prefix tree design, very similar to how object shapes work.</p>
+
+<p><img src="/assets/articles/iseq-memory/const-path-tree.svg" alt="" /></p>
+
+<p>The one thing to understand is that every node of the tree can be represented by a 32bit offset in a flat array, and that it naturally deduplicates constant paths.</p>
+
+<p>Following that change, all constant paths were now either immediates or deduplicated, meaning you could tell whether two constant paths are equal, which is neat if you want to be able to
+efficiently tell if two <code class="language-plaintext highlighter-rouge">opt_getconstant_path</code> instructions are referencing the same constant.</p>
+
+<h2 id="constant-cache-deduplication">Constant Cache Deduplication</h2>
+
+<p>An overly simplified Ruby version of <code class="language-plaintext highlighter-rouge">opt_getconstant_path</code> could look like this:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">InlineCache</span> <span class="o">=</span> <span class="no">Struct</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">:segments</span><span class="p">,</span> <span class="ss">:entry</span><span class="p">)</span>
+<span class="no">CacheEntry</span> <span class="o">=</span> <span class="no">Struct</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">:value</span><span class="p">)</span>
+
+<span class="vg">$constant_caches</span> <span class="o">=</span> <span class="no">Hash</span><span class="p">.</span><span class="nf">new</span> <span class="p">{</span> <span class="o">|</span><span class="n">h</span><span class="p">,</span> <span class="n">k</span><span class="o">|</span> <span class="n">h</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span> <span class="p">}</span>
+
+<span class="k">def</span> <span class="nf">opt_getconstant_path</span><span class="p">(</span><span class="n">ic</span><span class="p">)</span>
+  <span class="k">return</span> <span class="n">ic</span><span class="p">.</span><span class="nf">entry</span><span class="p">.</span><span class="nf">value</span> <span class="k">if</span> <span class="n">ic</span><span class="p">.</span><span class="nf">entry</span>
+
+  <span class="n">value</span> <span class="o">=</span> <span class="n">ic</span><span class="p">.</span><span class="nf">segments</span><span class="p">.</span><span class="nf">reduce</span><span class="p">(</span><span class="no">Object</span><span class="p">)</span> <span class="p">{</span> <span class="o">|</span><span class="n">scope</span><span class="p">,</span> <span class="nb">name</span><span class="o">|</span> <span class="n">scope</span><span class="p">.</span><span class="nf">const_get</span><span class="p">(</span><span class="nb">name</span><span class="p">)</span> <span class="p">}</span>
+
+  <span class="n">ic</span><span class="p">.</span><span class="nf">segments</span><span class="p">.</span><span class="nf">each</span> <span class="p">{</span> <span class="o">|</span><span class="n">segment</span><span class="o">|</span> <span class="vg">$constant_caches</span><span class="p">[</span><span class="n">segment</span><span class="p">]</span> <span class="o">&lt;&lt;</span> <span class="n">ic</span> <span class="p">}</span>
+  <span class="n">ic</span><span class="p">.</span><span class="nf">entry</span> <span class="o">=</span> <span class="no">CacheEntry</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+  <span class="n">value</span>
+<span class="k">end</span>
+
+<span class="k">def</span> <span class="nf">constant_redefined</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
+  <span class="vg">$constant_caches</span><span class="p">[</span><span class="n">segment</span><span class="p">].</span><span class="nf">each</span> <span class="p">{</span> <span class="o">|</span><span class="n">ic</span><span class="o">|</span> <span class="n">ic</span><span class="p">.</span><span class="nf">entry</span> <span class="o">=</span> <span class="kp">nil</span> <span class="p">}</span>
+<span class="k">end</span>
+</code></pre></div></div>
+
+<p>In short, when it’s invoked, it has a pointer to a small memory region called an Inline Constant Cache (<code class="language-plaintext highlighter-rouge">IC</code>).
+When the compiler generates an <code class="language-plaintext highlighter-rouge">opt_getconstant_path</code> instruction, it reserves some space in the ISeq for the associated <code class="language-plaintext highlighter-rouge">IC</code>.</p>
+
+<p>The constant path is stored in the <code class="language-plaintext highlighter-rouge">IC</code>, and it also contains a reference to a “cache entry” that is lazily created when the cache is filled.
+The first time that instruction is executed, it resolves the constant the slow way, and stores the result in a newly allocated “entry”, so that
+the next time it’s executed, it can just return that again.</p>
+
+<p>However, with Ruby being as dynamic as it is, someone could remove that constant, or replace it, or even define a new constant that would change what value this constant reference points to:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Config</span> <span class="o">=</span> <span class="mi">1</span>
+
+<span class="k">module</span> <span class="nn">Foo</span>
+  <span class="k">def</span> <span class="nc">self</span><span class="o">.</span><span class="nf">config</span> <span class="o">=</span> <span class="no">Config</span>
+<span class="k">end</span>
+
+<span class="no">Foo</span><span class="p">.</span><span class="nf">config</span>     <span class="c1"># =&gt; 1</span>
+<span class="no">Foo</span><span class="o">::</span><span class="no">Config</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="no">Foo</span><span class="p">.</span><span class="nf">config</span>     <span class="c1"># =&gt; 2</span>
+</code></pre></div></div>
+
+<p>So to handle that, whenever <code class="language-plaintext highlighter-rouge">opt_getconstant_path</code> fills a cache, it registers its associated IC in a global data structure,
+and whenever a constant is added or removed, all the tracked inline caches that could potentially be impacted are cleared.</p>
+
+<p>As you can imagine, in large codebases, that data structure can become pretty big, and since it’s global, inserting into it requires
+locking the whole VM.
+Thankfully, well-behaved Ruby code doesn’t define constants at runtime, so it’s not too big of a problem in practice.</p>
+
+<p>Still, it has always annoyed me that if you reference the same constant several times, you end up with one <code class="language-plaintext highlighter-rouge">IC</code> per reference:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="p">.</span><span class="nf">compile</span><span class="p">(</span><span class="s1">'[A, A, A, A, A]'</span><span class="p">).</span><span class="nf">disasm</span>
+<span class="o">==</span> <span class="ss">disasm: </span><span class="c1">#&lt;ISeq:&lt;compiled&gt;@&lt;compiled&gt;:1 (1,0)-(1,15)&gt;</span>
+<span class="mo">0000</span> <span class="n">opt_getconstant_path</span>                   <span class="o">&lt;</span><span class="n">ic</span><span class="p">:</span><span class="mi">0</span> <span class="no">A</span><span class="o">&gt;</span>                  <span class="p">(</span>   <span class="mi">1</span><span class="p">)[</span><span class="no">Li</span><span class="p">]</span>
+<span class="mo">0002</span> <span class="n">opt_getconstant_path</span>                   <span class="o">&lt;</span><span class="n">ic</span><span class="p">:</span><span class="mi">1</span> <span class="no">A</span><span class="o">&gt;</span>
+<span class="mo">0004</span> <span class="n">opt_getconstant_path</span>                   <span class="o">&lt;</span><span class="n">ic</span><span class="p">:</span><span class="mi">2</span> <span class="no">A</span><span class="o">&gt;</span>
+<span class="mo">0006</span> <span class="n">opt_getconstant_path</span>                   <span class="o">&lt;</span><span class="n">ic</span><span class="p">:</span><span class="mi">3</span> <span class="no">A</span><span class="o">&gt;</span>
+<span class="mo">000</span><span class="mi">8</span> <span class="n">opt_getconstant_path</span>                   <span class="o">&lt;</span><span class="n">ic</span><span class="p">:</span><span class="mi">4</span> <span class="no">A</span><span class="o">&gt;</span>
+<span class="mo">0010</span> <span class="n">newarray</span>                               <span class="mi">5</span>
+<span class="mo">0012</span> <span class="n">leave</span>
+</code></pre></div></div>
+
+<p>You can tell from the disassembly because each <code class="language-plaintext highlighter-rouge">&lt;ic:&gt;</code> has its index number.
+While it’s not that common to reference the same constant multiple times within the same ISeq,
+it’s not that rare.</p>
+
+<p>So <a href="https://github.com/ruby/ruby/pull/20277">I changed the compiler to deduplicate ICs</a>, now in Ruby 4.1 multiple <code class="language-plaintext highlighter-rouge">opt_getconstant_path</code> referencing the same constant
+share their IC, meaning they use less memory and only have to do the slow resolution once.
+It also means fewer ICs to track in the global table.</p>
+
+<p>On Intercom, that only saved <code class="language-plaintext highlighter-rouge">~3MiB</code>, but it made me feel better.</p>
+
+<p>Also, in the future, I think this could be improved further, because while it’s not that common to reference the same constant multiple times
+in the same ISeq, it’s very common to reference it multiple times in the same file.</p>
+
+<p>Since all ISeqs of a file are compiled together, we could probably deduplicate ICs across all ISeqs in a compilation unit (i.e., a <code class="language-plaintext highlighter-rouge">.rb</code> file).
+That’s something I’d like to explore for Ruby 4.2, but thought it might be too invasive mere weeks before the 4.1 release.</p>
+
+<h2 id="pruning-stale-ics">Pruning Stale ICs</h2>
+
+<p>But another problem with that global table of tracked ICs, beyond its memory usage, is that it makes defining constants slower.
+Whenever you define a constant, you have to walk over a lot of previously warmed ICs to invalidate them, and even invalidated, the GC has to mark them.</p>
+
+<p>Here again I had a bit of a hunch, and started to wonder how many of these ICs were actually stale, because a Ruby program behaves very differently
+during boot and at runtime.
+Generally speaking, these two phases tend to execute very different code paths, so I suspected there are a lot of ICs that were once primed and later invalidated
+to never be filled again.</p>
+
+<p>So here again, I asked an LLM, as it could give me the answer in minutes where it likely would have taken me a few hours.
+And the answer was way worse than I expected.
+It turns out that during boot, we’d walk over 4.6 million ICs to clear them, and that in 98% of cases, they were already cleared.
+So pretty wasteful.</p>
+
+<p>The fix was simple: <a href="https://github.com/ruby/ruby/pull/20568">instead of just clearing the ICs, also untrack them</a>.</p>
+
+<p>Essentially, the <code class="language-plaintext highlighter-rouge">constant_redefined</code> method I described above became:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">def</span> <span class="nf">constant_redefined</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span>
+  <span class="vg">$constant_caches</span><span class="p">.</span><span class="nf">delete</span><span class="p">(</span><span class="n">segment</span><span class="p">)</span><span class="o">&amp;</span><span class="p">.</span><span class="nf">each</span> <span class="p">{</span> <span class="o">|</span><span class="n">ic</span><span class="o">|</span> <span class="n">ic</span><span class="p">.</span><span class="nf">entry</span> <span class="o">=</span> <span class="kp">nil</span> <span class="p">}</span>
+<span class="k">end</span>
+</code></pre></div></div>
+
+<p>This also resulted in many IC entries that would otherwise be useless being freed, saving another <code class="language-plaintext highlighter-rouge">~4.2 MiB</code>.
+Even though some of these may be recreated later at runtime, likely only a minority.</p>
+
+<h2 id="to-be-continued">To Be Continued</h2>
+
+<p>Since the post is already quite big, my schedule is a bit spotty during this period, and Ruby 4.1.0 was just released, I think I’ll stop there.</p>
+
+<p>I only mentioned a small fraction of all the changes I’ve made, though.</p>
+
+<p>Next time I’ll talk about the <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> struct, and how I shrank it by 50%, that’s where the bigger gains were.</p>
+
+<p>Happy Ruby release day!</p>
+<div class="footnotes" role="doc-endnotes">
+  <ol>
+    <li id="fn:1">
+      <p>If you wonder why 29 and not 30, that’s a leftover from a previous version of the patch, I could have bumped it back to 30. <a href="#fnref:1" class="reversefootnote" role="doc-backlink">&#8617;</a></p>
+    </li>
+    <li id="fn:2">
+      <p>To be absolutely clear, this is not a dig at Richard. I understand why people do this sort of contributions, and it has some utility in shrking things up. But it’s also important to understand why most of them don’t directly lead to a merged patch. <a href="#fnref:2" class="reversefootnote" role="doc-backlink">&#8617;</a></p>
+    </li>
+  </ol>
+</div>
+
+  </div>
+
+
+  <script src="https://utteranc.es/client.js" repo="byroot/byroot.github.io" issue-term="Shrinking Ruby Memory Part 1: Constant Paths" theme="github-light" crossorigin="anonymous" async></script>
+
+  <a class="u-url" href="/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html" hidden></a>
+</article>
+
+      </div>
+    </main><footer class="site-footer h-card">
+  <data class="u-url" href="/"></data>
+
+  <div class="wrapper">
+
+    <h2 class="footer-heading">byroot&#39;s blog</h2>
+
+    <div class="footer-col-wrapper">
+      <div class="footer-col footer-col-1">
+        <ul class="contact-list">
+          <li class="p-name">byroot&#39;s blog</li></ul>
+      </div>
+
+      <div class="footer-col footer-col-2"><ul class="social-media-list"><li><a href="https://github.com/byroot"><svg class="svg-icon"><use xlink:href="/assets/minima-social-icons.svg#github"></use></svg> <span class="username">byroot</span></a></li><li><a href="https://bsky.app/profile/byroot.bsky.social"><svg class="svg-icon"><use xlink:href="/assets/minima-social-icons.svg#bluesky"></use></svg> <span class="username">byroot</span></a></li><li><a href="https://www.twitter.com/_byroot"><svg class="svg-icon"><use xlink:href="/assets/minima-social-icons.svg#twitter"></use></svg> <span class="username">_byroot</span></a></li></ul>
+</div>
+
+      <div class="footer-col footer-col-3">
+        <p>Various ramblings.</p>
+      </div>
+    </div>
+
+  </div>
+
+</footer>
+</body>
+
+</html>

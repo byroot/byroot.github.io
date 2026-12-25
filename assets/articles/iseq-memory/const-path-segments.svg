@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320">
+<defs>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .ax { font-size: 12.5px; fill: #5E5E5E; }
+    .lg { font-size: 13px; fill: #2C2C2C; }
+    .v { font-size: 12px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .cat { font-size: 14px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<line x1="110" y1="256.0" x2="890" y2="256.0" stroke="#878787" stroke-width="1"/>
+<text x="100" y="260.0" class="ax" text-anchor="end">0%</text>
+<line x1="110" y1="216.0" x2="890" y2="216.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="220.0" class="ax" text-anchor="end">10%</text>
+<line x1="110" y1="176.0" x2="890" y2="176.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="180.0" class="ax" text-anchor="end">20%</text>
+<line x1="110" y1="136.0" x2="890" y2="136.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="140.0" class="ax" text-anchor="end">30%</text>
+<line x1="110" y1="96.0" x2="890" y2="96.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="100.0" class="ax" text-anchor="end">40%</text>
+<line x1="110" y1="56.0" x2="890" y2="56.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="60.0" class="ax" text-anchor="end">50%</text>
+<rect x="128.1" y="59.9" width="35.7" height="196.1" rx="2" fill="#185FA5"/>
+<text x="145.9" y="52.9" class="v" text-anchor="middle" style="fill: #185FA5">49%</text>
+<rect x="167.7" y="143.7" width="35.7" height="112.3" rx="2" fill="#D9822B"/>
+<text x="185.5" y="136.7" class="v" text-anchor="middle" style="fill: #D9822B">28%</text>
+<text x="165.7" y="276" class="cat" text-anchor="middle">1</text>
+<rect x="239.5" y="173.0" width="35.7" height="83.0" rx="2" fill="#185FA5"/>
+<text x="257.3" y="166.0" class="v" text-anchor="middle" style="fill: #185FA5">21%</text>
+<rect x="279.1" y="162.3" width="35.7" height="93.7" rx="2" fill="#D9822B"/>
+<text x="297.0" y="155.3" class="v" text-anchor="middle" style="fill: #D9822B">23%</text>
+<text x="277.1" y="276" class="cat" text-anchor="middle">2</text>
+<rect x="350.9" y="221.1" width="35.7" height="34.9" rx="2" fill="#185FA5"/>
+<text x="368.7" y="214.1" class="v" text-anchor="middle" style="fill: #185FA5">9%</text>
+<rect x="390.6" y="209.6" width="35.7" height="46.4" rx="2" fill="#D9822B"/>
+<text x="408.4" y="202.6" class="v" text-anchor="middle" style="fill: #D9822B">12%</text>
+<text x="388.6" y="276" class="cat" text-anchor="middle">3</text>
+<rect x="462.3" y="190.0" width="35.7" height="66.0" rx="2" fill="#185FA5"/>
+<text x="480.2" y="183.0" class="v" text-anchor="middle" style="fill: #185FA5">16%</text>
+<rect x="502.0" y="144.2" width="35.7" height="111.8" rx="2" fill="#D9822B"/>
+<text x="519.8" y="137.2" class="v" text-anchor="middle" style="fill: #D9822B">28%</text>
+<text x="500.0" y="276" class="cat" text-anchor="middle">4</text>
+<rect x="573.8" y="237.6" width="35.7" height="18.4" rx="2" fill="#185FA5"/>
+<text x="591.6" y="230.6" class="v" text-anchor="middle" style="fill: #185FA5">5%</text>
+<rect x="613.4" y="223.7" width="35.7" height="32.3" rx="2" fill="#D9822B"/>
+<text x="631.3" y="216.7" class="v" text-anchor="middle" style="fill: #D9822B">8%</text>
+<text x="611.4" y="276" class="cat" text-anchor="middle">5</text>
+<rect x="685.2" y="254.8" width="35.7" height="1.2" rx="2" fill="#185FA5"/>
+<text x="703.0" y="247.8" class="v" text-anchor="middle" style="fill: #185FA5">0.3%</text>
+<rect x="724.9" y="253.4" width="35.7" height="2.6" rx="2" fill="#D9822B"/>
+<text x="742.7" y="246.4" class="v" text-anchor="middle" style="fill: #D9822B">0.7%</text>
+<text x="722.9" y="276" class="cat" text-anchor="middle">6</text>
+<rect x="796.6" y="255.7" width="35.7" height="0.3" rx="2" fill="#185FA5"/>
+<text x="814.5" y="248.7" class="v" text-anchor="middle" style="fill: #185FA5">0.1%</text>
+<rect x="836.3" y="255.2" width="35.7" height="0.8" rx="2" fill="#D9822B"/>
+<text x="854.1" y="248.2" class="v" text-anchor="middle" style="fill: #D9822B">0.2%</text>
+<text x="834.3" y="276" class="cat" text-anchor="middle">7+</text>
+<text x="500" y="302" class="ax" text-anchor="middle">segments per constant reference</text>
+<rect x="110" y="16" width="12" height="12" rx="2" fill="#185FA5"/>
+<text x="128" y="26" class="lg">references</text>
+<rect x="222.0" y="16" width="12" height="12" rx="2" fill="#D9822B"/>
+<text x="240.0" y="26" class="lg">memory (jemalloc)</text>
+</svg>
