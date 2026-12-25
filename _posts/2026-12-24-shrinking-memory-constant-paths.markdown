@@ -279,7 +279,7 @@ I'm far from an LLM connoisseur, so it's very possible another model or harness 
 but at least for now, I believe that there's still a lot of value in human experience and understanding of the problem.
 They were definitely extremely valuable for my investigation, though.
 
-[^2]: To be absolutely clear, this is not a dig at Richard. I understand why people do this sort of contributions, and it has some utility in shrking things up. But it's also important to understand why most of them don't directly lead to a merged patch.
+[^2]: To be absolutely clear, this is not a dig at Richard. I understand why people do this sort of contributions, and it has some utility in shaking things up. But it's also important to understand why most of them don't directly lead to a merged patch.
 
 ## Side Benefits
 
