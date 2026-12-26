@@ -1,0 +1,332 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1468" viewBox="0 0 960 1468">
+<defs>
+  <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="5" height="5" fill="#FFFFFF"/><line x1="0" y1="0" x2="0" y2="5" stroke="#878787" stroke-width="1.5"/>
+  </pattern>
+  <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2C2C2C"/>
+  </marker>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .h1 { font-size: 22px; font-weight: 500; }
+    .sub, .hs { font-size: 12.5px; fill: #5E5E5E; }
+    .h2 { font-size: 14px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .off { font-size: 11.5px; fill: #878787; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .n { font-size: 13px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .g { font-size: 12.5px; font-style: italic; fill: #444444; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .t { font-size: 11.5px; fill: #5E5E5E; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .p { font-size: 12.5px; font-style: italic; fill: #878787; }
+    .sz { font-size: 11.5px; fill: #5E5E5E; }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#fdfdfd"/>
+<rect x="40" y="20" width="880" height="1422" rx="6" fill="#FFFFFF" stroke="#878787" stroke-width="1"/>
+<rect x="40" y="20" width="880" height="30" rx="6" fill="#EFEFEF" stroke="#878787" stroke-width="1"/>
+<rect x="41" y="44" width="878" height="6" fill="#EFEFEF"/>
+<line x1="40" y1="50" x2="920" y2="50" stroke="#878787" stroke-width="1"/>
+<text x="54" y="40" class="h2">struct rb_iseq_constant_body</text>
+<text x="906" y="40" class="hs" text-anchor="end">320 B malloc, 320 B jemalloc size class</text>
+<rect x="95" y="118" width="817" height="238" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"/>
+<rect x="95" y="360" width="817" height="216" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"/>
+<rect x="95" y="580" width="817" height="172" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"/>
+<rect x="113" y="470" width="799" height="106" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="86" y="65" class="off" text-anchor="end">+0</text>
+<text x="104" y="65" class="n">type</text>
+<text x="350" y="65" class="t">enum rb_iseq_type</text>
+<rect x="680" y="55" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="65" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="87" class="off" text-anchor="end">+4</text>
+<text x="104" y="87" class="n">iseq_size</text>
+<text x="350" y="87" class="t">unsigned int</text>
+<rect x="680" y="77" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="87" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="109" class="off" text-anchor="end">+8</text>
+<text x="104" y="109" class="n">iseq_encoded</text>
+<text x="350" y="109" class="t">VALUE *</text>
+<rect x="680" y="99" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="109" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="131" class="off" text-anchor="end">+16</text>
+<text x="104" y="131" class="g">struct rb_iseq_parameters param</text>
+<text x="86" y="153" class="off" text-anchor="end">+16</text>
+<text x="122" y="153" class="n">flags</text>
+<text x="350" y="153" class="t">15 × unsigned int : 1</text>
+<rect x="680" y="143" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="153" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="175" class="off" text-anchor="end">+20</text>
+<text x="122" y="175" class="n">size</text>
+<text x="350" y="175" class="t">unsigned int</text>
+<rect x="680" y="165" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="175" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="197" class="off" text-anchor="end">+24</text>
+<text x="122" y="197" class="n">lead_num</text>
+<text x="350" y="197" class="t">int</text>
+<rect x="680" y="187" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="197" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="219" class="off" text-anchor="end">+28</text>
+<text x="122" y="219" class="n">opt_num</text>
+<text x="350" y="219" class="t">int</text>
+<rect x="680" y="209" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="219" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="241" class="off" text-anchor="end">+32</text>
+<text x="122" y="241" class="n">rest_start</text>
+<text x="350" y="241" class="t">int</text>
+<rect x="680" y="231" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="241" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="263" class="off" text-anchor="end">+36</text>
+<text x="122" y="263" class="n">post_start</text>
+<text x="350" y="263" class="t">int</text>
+<rect x="680" y="253" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="263" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="285" class="off" text-anchor="end">+40</text>
+<text x="122" y="285" class="n">post_num</text>
+<text x="350" y="285" class="t">int</text>
+<rect x="680" y="275" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="285" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="307" class="off" text-anchor="end">+44</text>
+<text x="122" y="307" class="n">block_start</text>
+<text x="350" y="307" class="t">int</text>
+<rect x="680" y="297" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="307" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="329" class="off" text-anchor="end">+48</text>
+<text x="122" y="329" class="n">opt_table</text>
+<text x="350" y="329" class="t">const VALUE *</text>
+<rect x="680" y="319" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="329" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="351" class="off" text-anchor="end">+56</text>
+<text x="122" y="351" class="n">keyword</text>
+<text x="350" y="351" class="t">const struct rb_iseq_param_keyword *</text>
+<rect x="680" y="341" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="351" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="373" class="off" text-anchor="end">+64</text>
+<text x="104" y="373" class="g">rb_iseq_location_t location</text>
+<text x="86" y="395" class="off" text-anchor="end">+64</text>
+<text x="122" y="395" class="n">pathobj</text>
+<text x="350" y="395" class="t">VALUE</text>
+<rect x="680" y="385" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="395" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="417" class="off" text-anchor="end">+72</text>
+<text x="122" y="417" class="n">label</text>
+<text x="350" y="417" class="t">VALUE</text>
+<rect x="680" y="407" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="417" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="439" class="off" text-anchor="end">+80</text>
+<text x="122" y="439" class="n">first_lineno</text>
+<text x="350" y="439" class="t">int</text>
+<rect x="680" y="429" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="439" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="461" class="off" text-anchor="end">+84</text>
+<text x="122" y="461" class="n">node_id</text>
+<text x="350" y="461" class="t">int</text>
+<rect x="680" y="451" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="461" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="483" class="off" text-anchor="end">+88</text>
+<text x="122" y="483" class="g">rb_code_location_t code_location</text>
+<text x="86" y="505" class="off" text-anchor="end">+88</text>
+<text x="140" y="505" class="n">beg_pos.lineno</text>
+<text x="350" y="505" class="t">int</text>
+<rect x="680" y="495" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="505" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="527" class="off" text-anchor="end">+92</text>
+<text x="140" y="527" class="n">beg_pos.column</text>
+<text x="350" y="527" class="t">int</text>
+<rect x="680" y="517" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="527" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="549" class="off" text-anchor="end">+96</text>
+<text x="140" y="549" class="n">end_pos.lineno</text>
+<text x="350" y="549" class="t">int</text>
+<rect x="680" y="539" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="549" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="571" class="off" text-anchor="end">+100</text>
+<text x="140" y="571" class="n">end_pos.column</text>
+<text x="350" y="571" class="t">int</text>
+<rect x="680" y="561" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="571" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="593" class="off" text-anchor="end">+104</text>
+<text x="104" y="593" class="g">struct iseq_insn_info insns_info</text>
+<text x="86" y="615" class="off" text-anchor="end">+104</text>
+<text x="122" y="615" class="n">body</text>
+<text x="350" y="615" class="t">const struct iseq_insn_info_entry *</text>
+<rect x="680" y="605" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="615" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="637" class="off" text-anchor="end">+112</text>
+<text x="122" y="637" class="n">positions</text>
+<text x="350" y="637" class="t">union { unsigned int *, succ_index_table * }</text>
+<rect x="680" y="627" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="637" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="659" class="off" text-anchor="end">+120</text>
+<text x="122" y="659" class="n">size</text>
+<text x="350" y="659" class="t">unsigned int</text>
+<rect x="680" y="649" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="659" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="681" class="off" text-anchor="end">+124</text>
+<text x="122" y="681" class="p">padding</text>
+<rect x="680" y="671" width="18.0" height="12" rx="2" fill="url(#hatch)" stroke="#878787" stroke-width="0.8"/>
+<text x="906" y="681" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="703" class="off" text-anchor="end">+128</text>
+<text x="122" y="703" class="n">node_ids</text>
+<text x="350" y="703" class="t">const uint8_t *</text>
+<rect x="680" y="693" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="703" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="725" class="off" text-anchor="end">+136</text>
+<text x="122" y="725" class="n">node_ids_size</text>
+<text x="350" y="725" class="t">unsigned int</text>
+<rect x="680" y="715" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="725" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="747" class="off" text-anchor="end">+140</text>
+<text x="122" y="747" class="p">padding</text>
+<rect x="680" y="737" width="18.0" height="12" rx="2" fill="url(#hatch)" stroke="#878787" stroke-width="0.8"/>
+<text x="906" y="747" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="769" class="off" text-anchor="end">+144</text>
+<text x="104" y="769" class="n">local_table</text>
+<text x="350" y="769" class="t">const ID *</text>
+<rect x="680" y="759" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="769" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="791" class="off" text-anchor="end">+152</text>
+<text x="104" y="791" class="n">lvar_states</text>
+<text x="350" y="791" class="t">union { uint8_t *, uint8_t[8] }</text>
+<rect x="680" y="781" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="791" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="813" class="off" text-anchor="end">+160</text>
+<text x="104" y="813" class="n">catch_table</text>
+<text x="350" y="813" class="t">struct iseq_catch_table *</text>
+<rect x="680" y="803" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="813" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="835" class="off" text-anchor="end">+168</text>
+<text x="104" y="835" class="n">parent_iseq</text>
+<text x="350" y="835" class="t">const rb_iseq_t *</text>
+<rect x="680" y="825" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="835" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="857" class="off" text-anchor="end">+176</text>
+<text x="104" y="857" class="n">local_iseq</text>
+<text x="350" y="857" class="t">rb_iseq_t *</text>
+<rect x="680" y="847" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="857" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="879" class="off" text-anchor="end">+184</text>
+<text x="104" y="879" class="n">is_entries</text>
+<text x="350" y="879" class="t">union iseq_inline_storage_entry *</text>
+<rect x="680" y="869" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="879" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="901" class="off" text-anchor="end">+192</text>
+<text x="104" y="901" class="n">call_data</text>
+<text x="350" y="901" class="t">struct rb_call_data *</text>
+<rect x="680" y="891" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="901" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="923" class="off" text-anchor="end">+200</text>
+<text x="104" y="923" class="n">variable</text>
+<text x="350" y="923" class="t">struct rb_iseq_variable *</text>
+<rect x="680" y="913" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="923" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="945" class="off" text-anchor="end">+208</text>
+<text x="104" y="945" class="n">local_table_size</text>
+<text x="350" y="945" class="t">unsigned int</text>
+<rect x="680" y="935" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="945" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="967" class="off" text-anchor="end">+212</text>
+<text x="104" y="967" class="n">ic_size</text>
+<text x="350" y="967" class="t">unsigned int</text>
+<rect x="680" y="957" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="967" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="989" class="off" text-anchor="end">+216</text>
+<text x="104" y="989" class="n">ise_size</text>
+<text x="350" y="989" class="t">unsigned int</text>
+<rect x="680" y="979" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="989" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1011" class="off" text-anchor="end">+220</text>
+<text x="104" y="1011" class="n">ivc_size</text>
+<text x="350" y="1011" class="t">unsigned int</text>
+<rect x="680" y="1001" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1011" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1033" class="off" text-anchor="end">+224</text>
+<text x="104" y="1033" class="n">icvarc_size</text>
+<text x="350" y="1033" class="t">unsigned int</text>
+<rect x="680" y="1023" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1033" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1055" class="off" text-anchor="end">+228</text>
+<text x="104" y="1055" class="n">ci_size</text>
+<text x="350" y="1055" class="t">unsigned int</text>
+<rect x="680" y="1045" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1055" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1077" class="off" text-anchor="end">+232</text>
+<text x="104" y="1077" class="n">stack_max</text>
+<text x="350" y="1077" class="t">unsigned int</text>
+<rect x="680" y="1067" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1077" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1099" class="off" text-anchor="end">+236</text>
+<text x="104" y="1099" class="n">builtin_attrs</text>
+<text x="350" y="1099" class="t">unsigned int</text>
+<rect x="680" y="1089" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1099" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1121" class="off" text-anchor="end">+240</text>
+<text x="104" y="1121" class="n">prism</text>
+<text x="350" y="1121" class="t">bool</text>
+<rect x="680" y="1111" width="4.5" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1121" class="sz" text-anchor="end">1 B</text>
+<text x="86" y="1143" class="off" text-anchor="end">+241</text>
+<text x="104" y="1143" class="n">no_realpath</text>
+<text x="350" y="1143" class="t">bool</text>
+<rect x="680" y="1133" width="4.5" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1143" class="sz" text-anchor="end">1 B</text>
+<text x="86" y="1165" class="off" text-anchor="end">+242</text>
+<text x="104" y="1165" class="p">padding</text>
+<rect x="680" y="1155" width="9.0" height="12" rx="2" fill="url(#hatch)" stroke="#878787" stroke-width="0.8"/>
+<text x="906" y="1165" class="sz" text-anchor="end">2 B</text>
+<text x="86" y="1187" class="off" text-anchor="end">+244</text>
+<text x="104" y="1187" class="n">jit_ep_escape_recorded</text>
+<text x="350" y="1187" class="t">rb_atomic_t</text>
+<rect x="680" y="1177" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1187" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1209" class="off" text-anchor="end">+248</text>
+<text x="104" y="1209" class="n">mark_bits</text>
+<text x="350" y="1209" class="t">union { iseq_bits_t *, iseq_bits_t }</text>
+<rect x="680" y="1199" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1209" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="1231" class="off" text-anchor="end">+256</text>
+<text x="104" y="1231" class="n">outer_variables</text>
+<text x="350" y="1231" class="t">struct rb_id_table *</text>
+<rect x="680" y="1221" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1231" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="1253" class="off" text-anchor="end">+264</text>
+<text x="104" y="1253" class="n">mandatory_only_iseq</text>
+<text x="350" y="1253" class="t">const rb_iseq_t *</text>
+<rect x="680" y="1243" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1253" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="1275" class="off" text-anchor="end">+272</text>
+<text x="104" y="1275" class="n">jit_entry_calls</text>
+<text x="350" y="1275" class="t">unsigned int</text>
+<rect x="680" y="1265" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1275" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1297" class="off" text-anchor="end">+276</text>
+<text x="104" y="1297" class="n">jit_exception_calls</text>
+<text x="350" y="1297" class="t">unsigned int</text>
+<rect x="680" y="1287" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1297" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1319" class="off" text-anchor="end">+280</text>
+<text x="104" y="1319" class="n">jit_entry</text>
+<text x="350" y="1319" class="t">rb_jit_func_t</text>
+<rect x="680" y="1309" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1319" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="1341" class="off" text-anchor="end">+288</text>
+<text x="104" y="1341" class="n">jit_exception</text>
+<text x="350" y="1341" class="t">rb_jit_func_t</text>
+<rect x="680" y="1331" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1341" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="1363" class="off" text-anchor="end">+296</text>
+<text x="104" y="1363" class="n">jit_payload</text>
+<text x="350" y="1363" class="t">void *</text>
+<rect x="680" y="1353" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1363" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="1385" class="off" text-anchor="end">+304</text>
+<text x="104" y="1385" class="n">yjit_calls_at_interv</text>
+<text x="350" y="1385" class="t">unsigned int</text>
+<rect x="680" y="1375" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1385" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1407" class="off" text-anchor="end">+308</text>
+<text x="104" y="1407" class="p">padding</text>
+<rect x="680" y="1397" width="18.0" height="12" rx="2" fill="url(#hatch)" stroke="#878787" stroke-width="0.8"/>
+<text x="906" y="1407" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="1429" class="off" text-anchor="end">+312</text>
+<text x="104" y="1429" class="n">source_hash</text>
+<text x="350" y="1429" class="t">uint64_t</text>
+<rect x="680" y="1419" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="1429" class="sz" text-anchor="end">8 B</text>
+</svg>

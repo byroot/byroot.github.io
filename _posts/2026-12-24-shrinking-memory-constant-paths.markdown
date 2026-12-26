@@ -86,7 +86,7 @@ Each executable unit (method, proc, etc.) is turned into an ISeq object:
 But these objects don't only hold the bytecode, they also keep quite a lot of metadata about it, such as how many arguments are accepted, the source code path and line number, etc.
 For smaller methods, the metadata actually uses way more memory than the actual bytecode.
 
-For example, on Ruby 4.0, the smallest possible ISeq, an empty script, only has two instructions (so `16B`), but with the metadata that totals to `464B`.
+For example, on Ruby 4.0, the smallest possible ISeq, an empty script, only has two instructions (so 16B), but with the metadata that totals to 464B.
 ```ruby
 >> iseq = RubyVM::InstructionSequence.compile('')
 >> puts iseq.disasm
@@ -151,7 +151,7 @@ list referenced by the constant cache (`<ic:0>` / `struct iseq_inline_constant_c
 ![](/assets/articles/iseq-memory/constant-cache.svg)
 
 The main motivator for that change was performance, not memory.
-In terms of memory, it was mostly neutral. The actual bytecode shrank significantly, but these new `segments` buffers made it roughly even, at `8B` per segment, plus `8B` for the NULL terminator.
+In terms of memory, it was mostly neutral. The actual bytecode shrank significantly, but these new `segments` buffers made it roughly even, at 8B per segment, plus 8B for the NULL terminator.
 
 What Richard identified was that it's fairly common for the same constant reference to be repeated many times, hence, deduplicating them could save a significant amount of memory,
 so what they suggested was "simply" to deduplicate them.
@@ -205,13 +205,13 @@ as it is required to be able to turn an `ID` back into a `Symbol` instance.
 The 3 other bits of tagging are just denormalization. The VM often needs to check if an `ID` adheres to some rules such as being a valid constant name, or a valid instance variable name.
 This saves having to look up the actual Ruby string that is backing the Symbol. Instead, we can just check if a certain bit is set on the ID.
 
-At that point, shapes were `32B` large, but with `5B` of padding:
+At that point, shapes were 32B large, but with 5B of padding:
 
 ![](/assets/articles/iseq-memory/shape-before.svg)
 
-So if I could reclaim `3B` somewhere, I could shrink them to `24B`.
+So if I could reclaim 3B somewhere, I could shrink them to 24B.
 
-That's where I figured [I could only store the `serial` instead of the entire `ID`, saving a full `4B`](https://github.com/ruby/ruby/pull/20171).
+That's where I figured [I could only store the `serial` instead of the entire `ID`, saving a full 4B](https://github.com/ruby/ruby/pull/20171).
 That meant being a bit slower when the full `ID` was needed, but in the case of shapes, it's only needed in rarely used code paths (e.g. `Object#instance_variables`):
 
 ![](/assets/articles/iseq-memory/shape-after.svg)
@@ -229,8 +229,8 @@ so I decided to finally give an LLM a try, so it could write that script for me,
 
 ![](/assets/articles/iseq-memory/const-path-segments.svg)
 
-In the Intercom application and its dependencies, half of the constant references contained a single segment, which means we allocated a full `16B` buffer,
-referenced by an `8B` pointer, to store `4B` of useful data. Quite a lot of waste.
+In the Intercom application and its dependencies, half of the constant references contained a single segment, which means we allocated a full 16B buffer,
+referenced by an 8B pointer, to store 4B of useful data. Quite a lot of waste.
 
 The classic trick in this case, and you'll see it mentioned many, many times in further patches, is pointer tagging.
 Because of alignment rules, the low 3 bits of pointers returned by `malloc` are guaranteed to be 0, so they can be used to "tag" the pointer
@@ -240,7 +240,7 @@ That's how Ruby objects are implemented in the VM: you have "real" objects like 
 "immediate" objects like `1` that are tagged as `(1 << 1) + 1 # => 3`.
 
 In the case of constant paths, my idea was to directly store the single `ID` composing the constant path as a tagged pointer
-instead of allocating the buffer, saving `16B` per constant reference in the process.
+instead of allocating the buffer, saving 16B per constant reference in the process.
 
 But once I got that working, since constant paths with two segments were also quite common, I figured I could go a bit further,
 and instead of storing each segment as an `ID`, I could store its serial.
@@ -269,7 +269,7 @@ After that, "packed IDs" would be comprised of the ID's `static` bit and then th
 
 ![](/assets/articles/iseq-memory/const-path-bits.svg)
 
-In addition, since after that change, all constant names could be packed in `4B`, the original NULL-terminated list could also shrink from `8B` per entry to just `4B`.
+In addition, since after that change, all constant names could be packed in 4B, the original NULL-terminated list could also shrink from 8B per entry to just 4B.
 
 In total, this set of patches reclaimed about 13.5 MiB of ISeq memory footprint for Intercom and its dependencies, with no extra locks or global tables.
 For comparison, the initially proposed reference counting solution would have only saved 9 MiB.
@@ -284,7 +284,7 @@ They were definitely extremely valuable for my investigation, though.
 ## Side Benefits
 
 Another side benefit of ensuring that serials always have a few free bits is that I was able to simplify and shrink a very important data structure in the Ruby VM: `id_table`.
-It's used a **lot** across the VM, it's a fairly classic open addressed, unordered, hash-table, whose keys are IDs, and values are pointer sized (`8B`).
+It's used a **lot** across the VM, it's a fairly classic open addressed, unordered, hash-table, whose keys are IDs, and values are pointer sized (8B).
 
 Since the table knows the keys are always IDs, it uses the same trick I used in shapes and in constant paths. It actually only stores the 32bit serial, making that hash table
 more compact.
@@ -293,7 +293,7 @@ Since it's open addressed, it needs one bit per key to mark collisions, so its b
 At one bit per key, on paper that bitmap was very negligible in terms of memory usage, nothing to really care about.
 
 But as I mentioned before, allocators don't always hand you the exact size that was requested. They round up.
-And it turns out that when using the very popular `jemalloc`, this bitmap caused most instances of `id_table` to be promoted one size class higher:
+And it turns out that when using the very popular jemalloc, this bitmap caused most instances of `id_table` to be promoted one size class higher:
 
 ![](/assets/articles/iseq-memory/id-table-before.svg)
 
@@ -301,12 +301,12 @@ But since now serials have some free bits, it was possible to get rid of the bit
 
 ![](/assets/articles/iseq-memory/id-table-after.svg)
 
-Overall, this small change saved `~9MiB` on Intercom, and incidentally, it made the `id_table` implementation way simpler since that was already how `id_table` worked on 32 bit architectures,
+Overall, this small change saved ~9MiB on Intercom, and incidentally, it made the `id_table` implementation way simpler since that was already how `id_table` worked on 32 bit architectures,
 where serials already had some free bits. So win-win.
 
 ## General 32bit IDs?
 
-As a quick side note, while I was working on that patch, I kept thinking that it wouldn't be too hard to make `ID` always `4B`.
+As a quick side note, while I was working on that patch, I kept thinking that it wouldn't be too hard to make `ID` always 4B.
 That would only require limiting serials to 28 bits, hence only allowing ~268M distinct IDs, or reclaiming one of the tag bits somehow.
 
 Since a lot of the VM internal structures store IDs, it could have some nice ripple effects.
@@ -409,7 +409,7 @@ So [I changed the compiler to deduplicate ICs](https://github.com/ruby/ruby/pull
 share their IC, meaning they use less memory and only have to do the slow resolution once.
 It also means fewer ICs to track in the global table.
 
-On Intercom, that only saved `~3MiB`, but it made me feel better.
+On Intercom, that only saved ~3MiB, but it made me feel better.
 
 Also, in the future, I think this could be improved further, because while it's not that common to reference the same constant multiple times
 in the same ISeq, it's very common to reference it multiple times in the same file.
@@ -442,7 +442,7 @@ def constant_redefined(segment)
 end
 ```
 
-This also resulted in many IC entries that would otherwise be useless being freed, saving another `~4.2 MiB`.
+This also resulted in many IC entries that would otherwise be useless being freed, saving another ~4.2 MiB.
 Even though some of these may be recreated later at runtime, likely only a minority.
 
 ## To Be Continued
@@ -454,3 +454,5 @@ I only mentioned a small fraction of all the changes I've made, though.
 Next time I'll talk about the `rb_iseq_constant_body` struct, and how I shrank it by 50%, that's where the bigger gains were.
 
 Happy Ruby release day!
+
+Edit: [Part 2 is now available](/ruby/performance/2026/12/26/shrinking-memory-iseq-constant-body.html).
