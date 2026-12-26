@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="774.1800000000001" height="138" viewBox="0 0 774.1800000000001 138">
+<defs>
+  <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2C2C2C"/>
+  </marker>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .code { font-size: 15px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .lab { font-size: 12.5px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .idx { font-size: 10.5px; fill: #878787; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#fdfdfd"/>
+<path d="M 93.17999999999999 38 L 93.17999999999999 32 L 327.18 32 L 327.18 38" fill="none" stroke="#5E5E5E" stroke-width="1.2"/>
+<text x="210.18" y="25" class="lab" text-anchor="middle">lead_num = 2</text>
+<path d="M 349.18 38 L 349.18 32 L 455.18 32 L 455.18 38" fill="none" stroke="#5E5E5E" stroke-width="1.2"/>
+<text x="402.18" y="25" class="lab" text-anchor="middle">opt_num = 1</text>
+<path d="M 605.1800000000001 38 L 605.1800000000001 32 L 711.1800000000001 32 L 711.1800000000001 38" fill="none" stroke="#5E5E5E" stroke-width="1.2"/>
+<text x="658.1800000000001" y="25" class="lab" text-anchor="middle">post_num = 1</text>
+<text x="30" y="84" class="code">def m(</text>
+<rect x="90.17999999999999" y="60" width="112" height="36" rx="5" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="146.18" y="84" class="code" text-anchor="middle">a</text>
+<text x="97.17999999999999" y="73" class="idx">0</text>
+<text x="205.18" y="84" class="code">,</text>
+<rect x="218.18" y="60" width="112" height="36" rx="5" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="274.18" y="84" class="code" text-anchor="middle">b</text>
+<text x="225.18" y="73" class="idx">1</text>
+<text x="333.18" y="84" class="code">,</text>
+<rect x="346.18" y="60" width="112" height="36" rx="5" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="402.18" y="84" class="code" text-anchor="middle">c = 1</text>
+<text x="353.18" y="73" class="idx">2</text>
+<text x="461.18" y="84" class="code">,</text>
+<rect x="474.18" y="60" width="112" height="36" rx="5" fill="#FAEEDA" stroke="#854F0B" stroke-width="1"/>
+<text x="530.1800000000001" y="84" class="code" text-anchor="middle">*d</text>
+<text x="481.18" y="73" class="idx">3</text>
+<text x="589.1800000000001" y="84" class="code">,</text>
+<rect x="602.1800000000001" y="60" width="112" height="36" rx="5" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="658.1800000000001" y="84" class="code" text-anchor="middle">e</text>
+<text x="609.1800000000001" y="73" class="idx">4</text>
+<text x="718.1800000000001" y="84" class="code">)</text>
+<path d="M 477.18 100 L 477.18 106 L 583.1800000000001 106 L 583.1800000000001 100" fill="none" stroke="#5E5E5E" stroke-width="1.2"/>
+<text x="530.1800000000001" y="124" class="lab" text-anchor="middle">rest_start = 3</text>
+<path d="M 605.1800000000001 100 L 605.1800000000001 106 L 711.1800000000001 106 L 711.1800000000001 100" fill="none" stroke="#5E5E5E" stroke-width="1.2"/>
+<text x="658.1800000000001" y="124" class="lab" text-anchor="middle">post_start = 4</text>
+</svg>

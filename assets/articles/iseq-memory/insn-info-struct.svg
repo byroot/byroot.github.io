@@ -1,0 +1,110 @@
+  <svg xmlns="http://www.w3.org/2000/svg" width="1006" height="532" viewBox="0 0 1006 532">
+  <defs>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="5" height="5" fill="#FFFFFF"/><line x1="0" y1="0" x2="0" y2="5" stroke="#878787" stroke-width="1.5"/>
+    </pattern>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M 0 0 L 10 5 L 0 10 z" fill="#2C2C2C"/>
+</marker>
+    <style>
+      text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+      .hs { font-size: 12.5px; fill: #5E5E5E; }
+      .h2 { font-size: 14px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+      .off { font-size: 11.5px; fill: #878787; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+      .n { font-size: 13px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+      .hl { font-weight: 600; fill: #D6336C; }
+      .g { font-size: 12.5px; font-style: italic; fill: #444444; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+      .t { font-size: 11.5px; fill: #5E5E5E; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+      .p { font-size: 12.5px; font-style: italic; fill: #878787; }
+      .sz { font-size: 11.5px; fill: #5E5E5E; }
+    </style>
+  </defs>
+  <rect width="100%" height="100%" fill="#fdfdfd"/>
+  <rect x="40" y="20" width="880" height="146" rx="6" fill="#FFFFFF" stroke="#878787" stroke-width="1"/>
+<rect x="40" y="20" width="880" height="30" rx="6" fill="#EFEFEF" stroke="#878787" stroke-width="1"/>
+<rect x="41" y="44" width="878" height="6" fill="#EFEFEF"/>
+<line x1="40" y1="50" x2="920" y2="50" stroke="#878787" stroke-width="1"/>
+<text x="54" y="40" class="h2">struct iseq_insn_info</text>
+<text x="906" y="40" class="hs" text-anchor="end">32 B, embedded in rb_iseq_constant_body</text>
+<rect x="40" y="192" width="880" height="58" rx="6" fill="#FFFFFF" stroke="#878787" stroke-width="1"/>
+<rect x="40" y="192" width="880" height="30" rx="6" fill="#EFEFEF" stroke="#878787" stroke-width="1"/>
+<rect x="41" y="216" width="878" height="6" fill="#EFEFEF"/>
+<line x1="40" y1="222" x2="920" y2="222" stroke="#878787" stroke-width="1"/>
+<text x="54" y="212" class="h2">uint8_t node_ids[node_ids_size]</text>
+<text x="906" y="212" class="hs" text-anchor="end">one node id per instruction</text>
+<rect x="40" y="276" width="880" height="80" rx="6" fill="#FFFFFF" stroke="#878787" stroke-width="1"/>
+<rect x="40" y="276" width="880" height="30" rx="6" fill="#EFEFEF" stroke="#878787" stroke-width="1"/>
+<rect x="41" y="300" width="878" height="6" fill="#EFEFEF"/>
+<line x1="40" y1="306" x2="920" y2="306" stroke="#878787" stroke-width="1"/>
+<text x="54" y="296" class="h2">struct succ_index_table</text>
+<text x="906" y="296" class="hs" text-anchor="end">8 B × imm_size + 80 B × succ_size</text>
+<rect x="40" y="382" width="880" height="124" rx="6" fill="#FFFFFF" stroke="#878787" stroke-width="1"/>
+<rect x="40" y="382" width="880" height="30" rx="6" fill="#EFEFEF" stroke="#878787" stroke-width="1"/>
+<rect x="41" y="406" width="878" height="6" fill="#EFEFEF"/>
+<line x1="40" y1="412" x2="920" y2="412" stroke="#878787" stroke-width="1"/>
+<text x="54" y="402" class="h2">struct iseq_insn_info_entry body[size]</text>
+<text x="906" y="402" class="hs" text-anchor="end">8 B × size</text>
+<rect x="95" y="414" width="817" height="62" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.8"/>
+<text x="86" y="65" class="off" text-anchor="end">+0</text>
+<text x="104" y="65" class="n">body</text>
+<text x="350" y="65" class="t">const struct iseq_insn_info_entry *</text>
+<rect x="680" y="55" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="65" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="87" class="off" text-anchor="end">+8</text>
+<text x="104" y="87" class="n">succ_index_table</text>
+<text x="350" y="87" class="t">struct succ_index_table *</text>
+<rect x="680" y="77" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="87" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="109" class="off" text-anchor="end">+16</text>
+<text x="104" y="109" class="n">size</text>
+<text x="350" y="109" class="t">unsigned int</text>
+<rect x="680" y="99" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="109" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="131" class="off" text-anchor="end">+20</text>
+<text x="104" y="131" class="n">node_ids_size</text>
+<text x="350" y="131" class="t">unsigned int</text>
+<rect x="680" y="121" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="131" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="153" class="off" text-anchor="end">+24</text>
+<text x="104" y="153" class="n">node_ids</text>
+<text x="350" y="153" class="t">const uint8_t *</text>
+<rect x="680" y="143" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="153" class="sz" text-anchor="end">8 B</text>
+<text x="86" y="237" class="off" text-anchor="end">+0</text>
+<text x="104" y="237" class="n">bytes</text>
+<text x="350" y="237" class="t">zigzag varint deltas</text>
+<rect x="680" y="227" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<line x1="719.0" y1="233" x2="756.0" y2="233" stroke="#5E5E5E" stroke-width="2" stroke-dasharray="3 3"/>
+<text x="906" y="237" class="sz" text-anchor="end">1 B × node_ids_size</text>
+<text x="86" y="321" class="off" text-anchor="end">+0</text>
+<text x="104" y="321" class="n">imm_part[imm_size]</text>
+<text x="350" y="321" class="t">uint64_t[]  (up to 6)</text>
+<rect x="680" y="311" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<line x1="719.0" y1="317" x2="756.0" y2="317" stroke="#5E5E5E" stroke-width="2" stroke-dasharray="3 3"/>
+<text x="906" y="321" class="sz" text-anchor="end">8 B × imm_size</text>
+<text x="86" y="343" class="off" text-anchor="end"></text>
+<text x="104" y="343" class="n">succ_part[succ_size]</text>
+<text x="350" y="343" class="t">struct succ_dict_block[]</text>
+<rect x="680" y="333" width="36.0" height="12" rx="2" fill="#5E5E5E"/>
+<line x1="719.0" y1="339" x2="756.0" y2="339" stroke="#5E5E5E" stroke-width="2" stroke-dasharray="3 3"/>
+<text x="906" y="343" class="sz" text-anchor="end">80 B × succ_size</text>
+<text x="86" y="427" class="off" text-anchor="end">+0</text>
+<text x="104" y="427" class="g">[0]</text>
+<text x="86" y="449" class="off" text-anchor="end">+0</text>
+<text x="122" y="449" class="n">line_no</text>
+<text x="350" y="449" class="t">int</text>
+<rect x="680" y="439" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="449" class="sz" text-anchor="end">4 B</text>
+<text x="86" y="471" class="off" text-anchor="end">+4</text>
+<text x="122" y="471" class="n">events</text>
+<text x="350" y="471" class="t">rb_event_flag_t</text>
+<rect x="680" y="461" width="18.0" height="12" rx="2" fill="#5E5E5E"/>
+<text x="906" y="471" class="sz" text-anchor="end">4 B</text>
+<text x="104" y="493" class="p">⋮</text>
+<circle cx="914" cy="61" r="2.6" fill="#2C2C2C"/>
+<path d="M 914 61 L 958 61 L 958 397 L 922 397" fill="none" stroke="#2C2C2C" stroke-width="1.1" marker-end="url(#head)"/>
+<circle cx="914" cy="83" r="2.6" fill="#2C2C2C"/>
+<path d="M 914 83 L 946 83 L 946 291 L 922 291" fill="none" stroke="#2C2C2C" stroke-width="1.1" marker-end="url(#head)"/>
+<circle cx="914" cy="149" r="2.6" fill="#2C2C2C"/>
+<path d="M 914 149 L 934 149 L 934 207 L 922 207" fill="none" stroke="#2C2C2C" stroke-width="1.1" marker-end="url(#head)"/>
+  </svg>

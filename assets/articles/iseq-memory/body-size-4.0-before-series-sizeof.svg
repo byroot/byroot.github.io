@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="358" viewBox="0 0 960 358">
+<defs>
+  <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="5" height="5" fill="#FFFFFF"/><line x1="0" y1="0" x2="0" y2="5" stroke="#878787" stroke-width="1.5"/>
+  </pattern>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .ax { font-size: 12.5px; fill: #5E5E5E; }
+    .lg { font-size: 13px; fill: #2C2C2C; }
+    .v { font-size: 11px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .cat { font-size: 12px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .other { fill: #878787; font-weight: 400; }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#fdfdfd"/>
+<line x1="110" y1="296.0" x2="900" y2="296.0" stroke="#878787" stroke-width="1"/>
+<text x="100" y="300.0" class="ax" text-anchor="end">0 B</text>
+<line x1="110" y1="236.0" x2="900" y2="236.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="240.0" class="ax" text-anchor="end">100 B</text>
+<line x1="110" y1="176.0" x2="900" y2="176.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="180.0" class="ax" text-anchor="end">200 B</text>
+<line x1="110" y1="116.0" x2="900" y2="116.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="120.0" class="ax" text-anchor="end">300 B</text>
+<line x1="110" y1="56.0" x2="900" y2="56.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="100" y="60.0" class="ax" text-anchor="end">400 B</text>
+<rect x="126.7" y="113.6" width="54.4" height="182.4" rx="1.5" fill="#185FA5"/>
+<rect x="126.7" y="80.0" width="54.4" height="33.6" rx="1.5" fill="#D9822B"/>
+<text x="153.9" y="74.0" class="v" text-anchor="middle">360</text>
+<text x="157.9" y="308" class="cat" text-anchor="end" transform="rotate(-50 157.9 308)">4.0</text>
+<rect x="214.5" y="104.0" width="54.4" height="192.0" rx="1.5" fill="#185FA5"/>
+<rect x="214.5" y="70.4" width="54.4" height="33.6" rx="1.5" fill="#D9822B"/>
+<text x="241.7" y="64.4" class="v" text-anchor="middle">376</text>
+<text x="245.7" y="308" class="cat" text-anchor="end" transform="rotate(-50 245.7 308)">#18043</text>
+<rect x="302.2" y="108.8" width="54.4" height="187.2" rx="1.5" fill="#185FA5"/>
+<rect x="302.2" y="75.2" width="54.4" height="33.6" rx="1.5" fill="#D9822B"/>
+<text x="329.4" y="69.2" class="v" text-anchor="middle">368</text>
+<text x="333.4" y="308" class="cat" text-anchor="end" transform="rotate(-50 333.4 308)">#18402</text>
+<rect x="390.0" y="113.6" width="54.4" height="182.4" rx="1.5" fill="#185FA5"/>
+<rect x="390.0" y="80.0" width="54.4" height="33.6" rx="1.5" fill="#D9822B"/>
+<text x="417.2" y="74.0" class="v" text-anchor="middle">360</text>
+<text x="421.2" y="308" class="cat" text-anchor="end" transform="rotate(-50 421.2 308)">#18464</text>
+<rect x="477.8" y="132.8" width="54.4" height="163.2" rx="1.5" fill="#185FA5"/>
+<rect x="477.8" y="99.2" width="54.4" height="33.6" rx="1.5" fill="#D9822B"/>
+<text x="505.0" y="93.2" class="v" text-anchor="middle">328</text>
+<text x="509.0" y="308" class="cat" text-anchor="end" transform="rotate(-50 509.0 308)">#18334</text>
+<rect x="565.6" y="132.8" width="54.4" height="163.2" rx="1.5" fill="#185FA5"/>
+<rect x="565.6" y="104.0" width="54.4" height="28.8" rx="1.5" fill="#D9822B"/>
+<text x="592.8" y="98.0" class="v" text-anchor="middle">320</text>
+<text x="596.8" y="308" class="cat" text-anchor="end" transform="rotate(-50 596.8 308)">#18512</text>
+<rect x="653.3" y="137.6" width="54.4" height="158.4" rx="1.5" fill="#185FA5"/>
+<rect x="653.3" y="108.8" width="54.4" height="28.8" rx="1.5" fill="#D9822B"/>
+<text x="680.6" y="102.8" class="v" text-anchor="middle">312</text>
+<text x="684.6" y="308" class="cat" text-anchor="end" transform="rotate(-50 684.6 308)">#18551</text>
+<rect x="741.1" y="137.6" width="54.4" height="158.4" rx="1.5" fill="#185FA5"/>
+<rect x="741.1" y="113.6" width="54.4" height="24.0" rx="1.5" fill="#D9822B"/>
+<text x="768.3" y="107.6" class="v" text-anchor="middle">304</text>
+<text x="772.3" y="308" class="cat" text-anchor="end" transform="rotate(-50 772.3 308)">#18598</text>
+<rect x="828.9" y="128.0" width="54.4" height="168.0" rx="1.5" fill="#185FA5"/>
+<rect x="828.9" y="104.0" width="54.4" height="24.0" rx="1.5" fill="#D9822B"/>
+<text x="856.1" y="98.0" class="v" text-anchor="middle">320</text>
+<text x="860.1" y="308" class="cat" text-anchor="end" transform="rotate(-50 860.1 308)">#19514</text>
+<rect x="110" y="16" width="12" height="12" rx="2" fill="#185FA5"/>
+<text x="128" y="26" class="lg">rb_iseq_constant_body</text>
+<rect x="294.6" y="16" width="12" height="12" rx="2" fill="#D9822B"/>
+<text x="312.6" y="26" class="lg">JIT fields</text>
+</svg>

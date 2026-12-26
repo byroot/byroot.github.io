@@ -125,7 +125,7 @@ Each executable unit (method, proc, etc.) is turned into an ISeq object:</p>
 <p>But these objects don’t only hold the bytecode, they also keep quite a lot of metadata about it, such as how many arguments are accepted, the source code path and line number, etc.
 For smaller methods, the metadata actually uses way more memory than the actual bytecode.</p>
 
-<p>For example, on Ruby 4.0, the smallest possible ISeq, an empty script, only has two instructions (so <code class="language-plaintext highlighter-rouge">16B</code>), but with the metadata that totals to <code class="language-plaintext highlighter-rouge">464B</code>.</p>
+<p>For example, on Ruby 4.0, the smallest possible ISeq, an empty script, only has two instructions (so 16B), but with the metadata that totals to 464B.</p>
 <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="n">iseq</span> <span class="o">=</span> <span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="p">.</span><span class="nf">compile</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
 <span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="n">iseq</span><span class="p">.</span><span class="nf">disasm</span>
 <span class="o">==</span> <span class="ss">disasm: </span><span class="c1">#&lt;ISeq:&lt;compiled&gt;@&lt;compiled&gt;:1 (1,0)-(1,0)&gt;</span>
@@ -187,7 +187,7 @@ list referenced by the constant cache (<code class="language-plaintext highlight
 <p><img src="/assets/articles/iseq-memory/constant-cache.svg" alt="" /></p>
 
 <p>The main motivator for that change was performance, not memory.
-In terms of memory, it was mostly neutral. The actual bytecode shrank significantly, but these new <code class="language-plaintext highlighter-rouge">segments</code> buffers made it roughly even, at <code class="language-plaintext highlighter-rouge">8B</code> per segment, plus <code class="language-plaintext highlighter-rouge">8B</code> for the NULL terminator.</p>
+In terms of memory, it was mostly neutral. The actual bytecode shrank significantly, but these new <code class="language-plaintext highlighter-rouge">segments</code> buffers made it roughly even, at 8B per segment, plus 8B for the NULL terminator.</p>
 
 <p>What Richard identified was that it’s fairly common for the same constant reference to be repeated many times, hence, deduplicating them could save a significant amount of memory,
 so what they suggested was “simply” to deduplicate them.</p>
@@ -240,13 +240,13 @@ as it is required to be able to turn an <code class="language-plaintext highligh
 <p>The 3 other bits of tagging are just denormalization. The VM often needs to check if an <code class="language-plaintext highlighter-rouge">ID</code> adheres to some rules such as being a valid constant name, or a valid instance variable name.
 This saves having to look up the actual Ruby string that is backing the Symbol. Instead, we can just check if a certain bit is set on the ID.</p>
 
-<p>At that point, shapes were <code class="language-plaintext highlighter-rouge">32B</code> large, but with <code class="language-plaintext highlighter-rouge">5B</code> of padding:</p>
+<p>At that point, shapes were 32B large, but with 5B of padding:</p>
 
 <p><img src="/assets/articles/iseq-memory/shape-before.svg" alt="" /></p>
 
-<p>So if I could reclaim <code class="language-plaintext highlighter-rouge">3B</code> somewhere, I could shrink them to <code class="language-plaintext highlighter-rouge">24B</code>.</p>
+<p>So if I could reclaim 3B somewhere, I could shrink them to 24B.</p>
 
-<p>That’s where I figured <a href="https://github.com/ruby/ruby/pull/20171">I could only store the <code class="language-plaintext highlighter-rouge">serial</code> instead of the entire <code class="language-plaintext highlighter-rouge">ID</code>, saving a full <code class="language-plaintext highlighter-rouge">4B</code></a>.
+<p>That’s where I figured <a href="https://github.com/ruby/ruby/pull/20171">I could only store the <code class="language-plaintext highlighter-rouge">serial</code> instead of the entire <code class="language-plaintext highlighter-rouge">ID</code>, saving a full 4B</a>.
 That meant being a bit slower when the full <code class="language-plaintext highlighter-rouge">ID</code> was needed, but in the case of shapes, it’s only needed in rarely used code paths (e.g. <code class="language-plaintext highlighter-rouge">Object#instance_variables</code>):</p>
 
 <p><img src="/assets/articles/iseq-memory/shape-after.svg" alt="" /></p>
@@ -264,8 +264,8 @@ so I decided to finally give an LLM a try, so it could write that script for me,
 
 <p><img src="/assets/articles/iseq-memory/const-path-segments.svg" alt="" /></p>
 
-<p>In the Intercom application and its dependencies, half of the constant references contained a single segment, which means we allocated a full <code class="language-plaintext highlighter-rouge">16B</code> buffer,
-referenced by an <code class="language-plaintext highlighter-rouge">8B</code> pointer, to store <code class="language-plaintext highlighter-rouge">4B</code> of useful data. Quite a lot of waste.</p>
+<p>In the Intercom application and its dependencies, half of the constant references contained a single segment, which means we allocated a full 16B buffer,
+referenced by an 8B pointer, to store 4B of useful data. Quite a lot of waste.</p>
 
 <p>The classic trick in this case, and you’ll see it mentioned many, many times in further patches, is pointer tagging.
 Because of alignment rules, the low 3 bits of pointers returned by <code class="language-plaintext highlighter-rouge">malloc</code> are guaranteed to be 0, so they can be used to “tag” the pointer
@@ -275,7 +275,7 @@ to indicate whether it’s a real pointer to an allocated memory region, or an �
 “immediate” objects like <code class="language-plaintext highlighter-rouge">1</code> that are tagged as <code class="language-plaintext highlighter-rouge">(1 &lt;&lt; 1) + 1 # =&gt; 3</code>.</p>
 
 <p>In the case of constant paths, my idea was to directly store the single <code class="language-plaintext highlighter-rouge">ID</code> composing the constant path as a tagged pointer
-instead of allocating the buffer, saving <code class="language-plaintext highlighter-rouge">16B</code> per constant reference in the process.</p>
+instead of allocating the buffer, saving 16B per constant reference in the process.</p>
 
 <p>But once I got that working, since constant paths with two segments were also quite common, I figured I could go a bit further,
 and instead of storing each segment as an <code class="language-plaintext highlighter-rouge">ID</code>, I could store its serial.</p>
@@ -302,7 +302,7 @@ I decided that reducing serials to 29 bits<sup id="fnref:1"><a href="#fn:1" clas
 
 <p><img src="/assets/articles/iseq-memory/const-path-bits.svg" alt="" /></p>
 
-<p>In addition, since after that change, all constant names could be packed in <code class="language-plaintext highlighter-rouge">4B</code>, the original NULL-terminated list could also shrink from <code class="language-plaintext highlighter-rouge">8B</code> per entry to just <code class="language-plaintext highlighter-rouge">4B</code>.</p>
+<p>In addition, since after that change, all constant names could be packed in 4B, the original NULL-terminated list could also shrink from 8B per entry to just 4B.</p>
 
 <p>In total, this set of patches reclaimed about 13.5 MiB of ISeq memory footprint for Intercom and its dependencies, with no extra locks or global tables.
 For comparison, the initially proposed reference counting solution would have only saved 9 MiB.</p>
@@ -315,7 +315,7 @@ They were definitely extremely valuable for my investigation, though.</p>
 <h2 id="side-benefits">Side Benefits</h2>
 
 <p>Another side benefit of ensuring that serials always have a few free bits is that I was able to simplify and shrink a very important data structure in the Ruby VM: <code class="language-plaintext highlighter-rouge">id_table</code>.
-It’s used a <strong>lot</strong> across the VM, it’s a fairly classic open addressed, unordered, hash-table, whose keys are IDs, and values are pointer sized (<code class="language-plaintext highlighter-rouge">8B</code>).</p>
+It’s used a <strong>lot</strong> across the VM, it’s a fairly classic open addressed, unordered, hash-table, whose keys are IDs, and values are pointer sized (8B).</p>
 
 <p>Since the table knows the keys are always IDs, it uses the same trick I used in shapes and in constant paths. It actually only stores the 32bit serial, making that hash table
 more compact.</p>
@@ -324,7 +324,7 @@ more compact.</p>
 At one bit per key, on paper that bitmap was very negligible in terms of memory usage, nothing to really care about.</p>
 
 <p>But as I mentioned before, allocators don’t always hand you the exact size that was requested. They round up.
-And it turns out that when using the very popular <code class="language-plaintext highlighter-rouge">jemalloc</code>, this bitmap caused most instances of <code class="language-plaintext highlighter-rouge">id_table</code> to be promoted one size class higher:</p>
+And it turns out that when using the very popular jemalloc, this bitmap caused most instances of <code class="language-plaintext highlighter-rouge">id_table</code> to be promoted one size class higher:</p>
 
 <p><img src="/assets/articles/iseq-memory/id-table-before.svg" alt="" /></p>
 
@@ -332,12 +332,12 @@ And it turns out that when using the very popular <code class="language-plaintex
 
 <p><img src="/assets/articles/iseq-memory/id-table-after.svg" alt="" /></p>
 
-<p>Overall, this small change saved <code class="language-plaintext highlighter-rouge">~9MiB</code> on Intercom, and incidentally, it made the <code class="language-plaintext highlighter-rouge">id_table</code> implementation way simpler since that was already how <code class="language-plaintext highlighter-rouge">id_table</code> worked on 32 bit architectures,
+<p>Overall, this small change saved ~9MiB on Intercom, and incidentally, it made the <code class="language-plaintext highlighter-rouge">id_table</code> implementation way simpler since that was already how <code class="language-plaintext highlighter-rouge">id_table</code> worked on 32 bit architectures,
 where serials already had some free bits. So win-win.</p>
 
 <h2 id="general-32bit-ids">General 32bit IDs?</h2>
 
-<p>As a quick side note, while I was working on that patch, I kept thinking that it wouldn’t be too hard to make <code class="language-plaintext highlighter-rouge">ID</code> always <code class="language-plaintext highlighter-rouge">4B</code>.
+<p>As a quick side note, while I was working on that patch, I kept thinking that it wouldn’t be too hard to make <code class="language-plaintext highlighter-rouge">ID</code> always 4B.
 That would only require limiting serials to 28 bits, hence only allowing ~268M distinct IDs, or reclaiming one of the tag bits somehow.</p>
 
 <p>Since a lot of the VM internal structures store IDs, it could have some nice ripple effects.</p>
@@ -437,7 +437,7 @@ it’s not that rare.</p>
 share their IC, meaning they use less memory and only have to do the slow resolution once.
 It also means fewer ICs to track in the global table.</p>
 
-<p>On Intercom, that only saved <code class="language-plaintext highlighter-rouge">~3MiB</code>, but it made me feel better.</p>
+<p>On Intercom, that only saved ~3MiB, but it made me feel better.</p>
 
 <p>Also, in the future, I think this could be improved further, because while it’s not that common to reference the same constant multiple times
 in the same ISeq, it’s very common to reference it multiple times in the same file.</p>
@@ -469,7 +469,7 @@ So pretty wasteful.</p>
 <span class="k">end</span>
 </code></pre></div></div>
 
-<p>This also resulted in many IC entries that would otherwise be useless being freed, saving another <code class="language-plaintext highlighter-rouge">~4.2 MiB</code>.
+<p>This also resulted in many IC entries that would otherwise be useless being freed, saving another ~4.2 MiB.
 Even though some of these may be recreated later at runtime, likely only a minority.</p>
 
 <h2 id="to-be-continued">To Be Continued</h2>
@@ -481,6 +481,8 @@ Even though some of these may be recreated later at runtime, likely only a minor
 <p>Next time I’ll talk about the <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> struct, and how I shrank it by 50%, that’s where the bigger gains were.</p>
 
 <p>Happy Ruby release day!</p>
+
+<p>Edit: <a href="/ruby/performance/2026/12/26/shrinking-memory-iseq-constant-body.html">Part 2 is now available</a>.</p>
 <div class="footnotes" role="doc-endnotes">
   <ol>
     <li id="fn:1">

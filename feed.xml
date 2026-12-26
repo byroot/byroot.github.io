@@ -1,4 +1,251 @@
-<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" ><generator uri="https://jekyllrb.com/" version="4.3.4">Jekyll</generator><link href="https://byroot.github.io/feed.xml" rel="self" type="application/atom+xml" /><link href="https://byroot.github.io/" rel="alternate" type="text/html" /><updated>2026-12-25T18:47:31+00:00</updated><id>https://byroot.github.io/feed.xml</id><title type="html">byroot’s blog</title><subtitle>Various ramblings.</subtitle><entry><title type="html">Shrinking Ruby Memory Part 1: Constant Paths</title><link href="https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html" rel="alternate" type="text/html" title="Shrinking Ruby Memory Part 1: Constant Paths" /><published>2026-12-25T10:00:00+00:00</published><updated>2026-12-25T10:00:00+00:00</updated><id>https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths</id><content type="html" xml:base="https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html"><![CDATA[<p>If you follow Ruby-related news, you have likely seen Peter’s blog post about <a href="https://railsatscale.com/2026-12-19-ruby-4-1-is-the-most-memory-efficient-version-of-ruby/">Ruby 4.1 being the most memory-efficient version of Ruby so far</a>.
+<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom" ><generator uri="https://jekyllrb.com/" version="4.3.4">Jekyll</generator><link href="https://byroot.github.io/feed.xml" rel="self" type="application/atom+xml" /><link href="https://byroot.github.io/" rel="alternate" type="text/html" /><updated>2026-12-26T15:53:37+00:00</updated><id>https://byroot.github.io/feed.xml</id><title type="html">byroot’s blog</title><subtitle>Various ramblings.</subtitle><entry><title type="html">Shrinking Ruby Memory Part 2: ISeqs</title><link href="https://byroot.github.io/ruby/performance/2026/12/26/shrinking-memory-iseq-constant-body.html" rel="alternate" type="text/html" title="Shrinking Ruby Memory Part 2: ISeqs" /><published>2026-12-26T10:00:00+00:00</published><updated>2026-12-26T10:00:00+00:00</updated><id>https://byroot.github.io/ruby/performance/2026/12/26/shrinking-memory-iseq-constant-body</id><content type="html" xml:base="https://byroot.github.io/ruby/performance/2026/12/26/shrinking-memory-iseq-constant-body.html"><![CDATA[<p><a href="/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html">In the previous post</a>, I mentioned that the biggest contributor to Ruby memory usage was Instruction Sequences (ISeq)
+and particularly, the <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> struct and the ones associated with it.</p>
+
+<p>That struct was introduced by Koichi Sasada (ko1) <a href="https://github.com/ruby/ruby/commit/0d775f2a3c">back in 2015</a>.
+Prior to that patch, most of the ISeq metadata was in a single struct, but since some properties are mutable and others constant, it wasn’t very Copy-on-Write (CoW) friendly.
+So Koichi decided to split it into two structs: <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> and <code class="language-plaintext highlighter-rouge">rb_iseq_variable_body</code>.
+This was a neat idea to reduce the practical memory usage of that struct.
+Making it constant made it much more likely to be shared with child processes, making it much cheaper (assuming a decent number of children).</p>
+
+<p>Unfortunately, the name perhaps wasn’t quite clear enough, because starting in Ruby 2.6, several mutable members were added when the first JIT compiler was introduced.
+For instance, if you have YJIT or ZJIT enabled, whenever you call a method or a proc, its <code class="language-plaintext highlighter-rouge">jit_entry_calls</code> counter is incremented.
+So if that ISeq was in shared memory, it’s immediately invalidated. That’s a significant part of the memory overhead caused by JITs.</p>
+
+<p>So nowadays, that struct is only really shared for ISeqs that are never executed (assuming YJIT is enabled).</p>
+
+<p>In addition, as time passed and more Ruby features were added, the struct grew significantly in size:</p>
+
+<p><img src="/assets/articles/iseq-memory/body-size-by-version.svg" alt="" /></p>
+
+<p>That’s something I had been concerned about for years, and back when I was on Shopify’s Ruby &amp; Rails Infrastructure team, I tried a few times to bring attention to that problem
+to get some help in shrinking it.
+Unfortunately that never really happened, and my few attempts at doing it solo didn’t lead to much.</p>
+
+<p>The reason I wanted help from my team is that changing the layout of that struct is excruciatingly painful.
+Any change potentially requires updating the two compilers (Prism and the older Parse.y), the interpreter as well as two JIT implementations (YJIT and ZJIT).
+That’s a lot of areas to understand correctly, and dozens and dozens of callsites to update in both C and Rust code (for the JITs).
+And if you get even a small detail wrong, you’re potentially due for several hours of debugging a memory corruption bug of some kind.
+That’s the sort of wall I hit a few years back and that made me give up several times.</p>
+
+<p>But since I recently installed Claude Code, I figured I could do the actually meaningful part of changing the layout myself, and then get the machine to do the menial task of updating all the impacted code.
+That made the project achievable even though I no longer have a team to help me.</p>
+
+<h2 id="allocator-slack">Allocator Slack</h2>
+
+<p>When I started digging into <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> in late November, both <a href="https://railsatscale.com/2026-12-19-ruby-4-1-is-the-most-memory-efficient-version-of-ruby/#instruction-sequence">Peter Zhu and Luke Gruber had already done a few changes to shrink that struct</a>
+from 360B to 320B.</p>
+
+<p><img src="/assets/articles/iseq-memory/body-size-4.0-before-series-sizeof.svg" alt="" /></p>
+
+<p>However as I mentioned in the previous post, that’s only the size Ruby requests from the allocator.
+Each allocator is different, but generally speaking they’ll round up to a size they consider natural, and that’s the size that really matters for real world memory usage.
+Over the course of this project, I decided to always assume jemalloc was used, as I believe that in 2026, any Ruby user who cares about memory usage has it set up.</p>
+
+<p>So if we account for jemalloc size classes, the above graph looks like this:</p>
+
+<p><img src="/assets/articles/iseq-memory/body-size-4.0-before-series.svg" alt="" /></p>
+
+<p>For buffers larger than 256B, jemalloc works in 64B increments (256, 320, 384, etc).
+So Peter and Luke’s patches only paid off once they reached the 320B mark. Before that the actual memory usage was left unchanged.</p>
+
+<p>Hence in practice, they shrank that struct from 384B down to 320B, 64B per ISeq!
+For an application like Intercom, which keeps ~510k ISeqs alive after boot, that’s ~31MiB saved.</p>
+
+<p>And if I wanted to make <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> smaller, I needed to shrink the struct by another 64 bytes to have a real impact and the payoff for Intercom would be another ~31MiB.
+That’s a lot of bytes to find, but I figured that if I were to try to devise a grand plan about how to get there, I’d probably give up.
+So instead I decided to eat the elephant one bite at a time.</p>
+
+<h2 id="struct-packing">Struct Packing</h2>
+
+<p>At that point, the struct layout looked like this:</p>
+
+<p><img src="/assets/articles/iseq-memory/body-before.svg" alt="" /></p>
+
+<p>The first thing you usually do when trying to shrink a C struct is to look for wasted space.</p>
+
+<p>As you may be able to see, there were already 14 bytes of padding (<code class="language-plaintext highlighter-rouge">4 + 4 + 4 + 2</code>).
+Padding is what we call the empty space that compilers leave between struct members to respect alignment rules.
+In C, a given value can’t just live at any given offset in a struct.</p>
+
+<p>For example, in <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body.insns_info</code>, there’s <code class="language-plaintext highlighter-rouge">unsigned int size</code> (4B), followed by a <code class="language-plaintext highlighter-rouge">node_ids</code> pointer (8B), itself followed by another <code class="language-plaintext highlighter-rouge">unsigned int node_ids_size</code> (4B).
+So you’d think all of this can fit in 16B, except it can’t.</p>
+
+<p>Alignment rules mandate that pointers are aligned on 8 bytes (their address must be divisible by 8), hence the compiler has no choice
+but to leave 4 bytes unused after <code class="language-plaintext highlighter-rouge">size</code>.
+And since the <code class="language-plaintext highlighter-rouge">iseq_insn_info</code> struct contains members that are aligned to 8 bytes, it must respect the same alignment, hence the compiler wastes
+another 4 bytes at the end of the struct.</p>
+
+<p>So just by swapping the order of <code class="language-plaintext highlighter-rouge">node_ids</code> and <code class="language-plaintext highlighter-rouge">node_ids_size</code>, I was able to save 8 bytes.</p>
+
+<p>But there were still 6 wasted bytes. To reclaim them, I’d need to free two other bytes.</p>
+
+<p>For that, I looked at the two <code class="language-plaintext highlighter-rouge">bool</code> members: <code class="language-plaintext highlighter-rouge">prism</code> that records whether the ISeq was built by the new Prism compiler or the old Parse.y one,
+and <code class="language-plaintext highlighter-rouge">no_realpath</code>, which is just a marker for some ISeqs created from an <code class="language-plaintext highlighter-rouge">eval</code> call without providing a source path.</p>
+
+<p>In C a <code class="language-plaintext highlighter-rouge">bool</code> is one full byte, but a boolean only has two possible values, so you can easily fit one in a single bit.
+All I had to do was to find two free bits somewhere.</p>
+
+<p>For that I didn’t have to look far, just above <code class="language-plaintext highlighter-rouge">prism</code> there was <code class="language-plaintext highlighter-rouge">unsigned int builtin_attrs</code>, a bitmap that stores a few flags.
+But after investigation, only 7 of its 32 bits could ever be used.</p>
+
+<p>Hence I changed <code class="language-plaintext highlighter-rouge">builtin_attrs</code> from an <code class="language-plaintext highlighter-rouge">unsigned int</code> (4B) to an <code class="language-plaintext highlighter-rouge">unsigned char</code> (1B), and now I had another 8 free bytes.</p>
+
+<p><img src="/assets/articles/iseq-memory/body-20283-diff.svg" alt="" /></p>
+
+<p>Just with <a href="https://github.com/ruby/ruby/pull/20283">this simple repacking</a>, I already saved 16B.</p>
+
+<h2 id="rarely-used-members">Rarely Used Members</h2>
+
+<p>After that, I looked for rarely used members that I could potentially store more efficiently or move elsewhere.
+That was a perfect job for an LLM, so I asked for a distribution of how often each member was unused, and <code class="language-plaintext highlighter-rouge">mandatory_only_iseq</code> quickly showed up as the clear winner, by only being set on 6 ISeqs,
+which in retrospect is unsurprising.</p>
+
+<p>What this member does is keep a pointer to another ISeq that the interpreter can execute instead if the method was called with only the required arguments.
+That feature is only usable by methods defined in Ruby inside core, and is a way to speed them up, e.g. <code class="language-plaintext highlighter-rouge">Kernel#Integer</code>:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">module</span> <span class="nn">Kernel</span>
+  <span class="k">def</span> <span class="nf">Integer</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">base</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="ss">exception: </span><span class="kp">true</span><span class="p">)</span>
+    <span class="k">if</span> <span class="no">Primitive</span><span class="p">.</span><span class="nf">mandatory_only?</span>
+      <span class="no">Primitive</span><span class="p">.</span><span class="nf">rb_f_integer1</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span>
+    <span class="k">else</span>
+      <span class="no">Primitive</span><span class="p">.</span><span class="nf">rb_f_integer</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">base</span><span class="p">,</span> <span class="n">exception</span><span class="p">)</span>
+    <span class="k">end</span>
+  <span class="k">end</span>
+<span class="k">end</span>
+</code></pre></div></div>
+
+<p>In that case, the <code class="language-plaintext highlighter-rouge">if Primitive.mandatory_only?</code> isn’t a real call, it’s sort of a DSL to generate two versions of the method.
+In a way, it’s a bit like method overloading in Java or C++.</p>
+
+<p>Back in August, Luke had made the <a href="https://github.com/ruby/ruby/pull/18334"><code class="language-plaintext highlighter-rouge">rb_iseq_variable</code> struct lazily allocated</a>, since it only contained rarely used members, such as the ones needed to keep coverage information.
+So my reasoning was that <code class="language-plaintext highlighter-rouge">mandatory_only_iseq</code> was a good fit to move there as well, as it would remove 8 bytes from every <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code>, and only cause the allocation of 6 <code class="language-plaintext highlighter-rouge">rb_iseq_variable</code>, a pretty good deal.</p>
+
+<p><img src="/assets/articles/iseq-memory/body-20285-diff.svg" alt="" /></p>
+
+<h2 id="param-counts">Param Counts</h2>
+
+<p>Next up, I set my sights on the <code class="language-plaintext highlighter-rouge">rb_iseq_parameters</code> sub-struct.
+This one had annoyed me for a long time, as it’s a whole 48 bytes, which always seemed excessive to me as its role is to encode method and block signatures.</p>
+
+<p>Most of its members are indexes to tell Ruby how many mandatory positional parameters the method takes, then how many optional ones it accepts, etc.</p>
+
+<p>For example, here’s how <code class="language-plaintext highlighter-rouge">def m(a, b, c = 1, *d, e)</code> would be encoded:</p>
+
+<p><img src="/assets/articles/iseq-memory/iseq-params.svg" alt="" /></p>
+
+<p>In total, we had 7 integers, 4 bytes each so a total of 28 bytes, just to encode positional arguments.</p>
+
+<p>My first thought was that 4 bytes for each of these fields was quite a lot, especially since according to my LLM, on the corpus of code used by Intercom,
+not a single method needed more than 1 byte for these members.</p>
+
+<p>But I couldn’t just shrink those, as that would be a breaking change, so <a href="https://bugs.ruby-lang.org/issues/22667">I opened a feature request for this to be discussed at the next developer meeting</a>,
+suggesting a clear upper limit for how many arguments a method could accept, with a preference for 255, though 65535 would already be good.</p>
+
+<p>But in the meantime, I could still easily eliminate two of these: <code class="language-plaintext highlighter-rouge">rest_start</code> and <code class="language-plaintext highlighter-rouge">post_start</code>.</p>
+
+<p><code class="language-plaintext highlighter-rouge">rest_start</code> is always <code class="language-plaintext highlighter-rouge">lead_num + opt_num</code>, something a CPU can compute without breaking a sweat, so it’s not worth using memory to precompute it.</p>
+
+<p>Similarly, <code class="language-plaintext highlighter-rouge">post_start</code> is always <code class="language-plaintext highlighter-rouge">rest_start + has_rest</code>.</p>
+
+<p>This change is a typical example of <a href="https://github.com/ruby/ruby/pull/20287">a trivial refactoring made annoying because it requires updating both compilers and JIT</a>.
+It’s for this kind of change that my LLM saved me a lot of annoying work.</p>
+
+<p>But anyway, that was 8 more bytes easily saved, 32 more to go.</p>
+
+<p><img src="/assets/articles/iseq-memory/body-20287-diff.svg" alt="" /></p>
+
+<h2 id="collocating-structs">Collocating Structs</h2>
+
+<p>After that, I took another look at the <code class="language-plaintext highlighter-rouge">iseq_insn_info</code> child struct, a whole 32 bytes.</p>
+
+<p>Without going into too many details, the role of that structure is to encode the mapping between the instructions in the bytecode,
+and the source code, both in terms of line numbers and AST nodes:</p>
+
+<p><img src="/assets/articles/iseq-memory/insns-info.svg" alt="" /></p>
+
+<p>My annoyance with it is that all this information was split into 3 distinct memory regions:</p>
+
+<p><img src="/assets/articles/iseq-memory/insn-info-struct.svg" alt="" /></p>
+
+<p>Having 3 small buffers means 3 times as many <code class="language-plaintext highlighter-rouge">malloc</code> and <code class="language-plaintext highlighter-rouge">free</code> calls, worse data locality,
+potentially more allocator waste and 3 times 8 bytes to keep the 3 references.</p>
+
+<p>So a technique I often used in the past is to collocate multiple small buffers in a single allocation:</p>
+
+<p><img src="/assets/articles/iseq-memory/body-20301-diff.svg" alt="" /></p>
+
+<p>Doing so shrank <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> by another 24 bytes, still 8 bytes short of the 256-byte target, so effectively
+it didn’t save any memory. Worse, for Intercom it actually increased memory usage by ~3.6MiB, because while for some ISeqs consolidating
+the 3 buffers allowed it to make use of the allocator slack, for others it caused jemalloc to allocate in larger size classes.</p>
+
+<p>But I decided to go with that change anyway, because if I could find another 8 bytes, I would more than make up for it.</p>
+
+<h2 id="once-inline-storage">Once Inline Storage</h2>
+
+<p>Similar to parameter counts, the other members that were noticeably too large for my taste were the various inline storage entry sizes.</p>
+
+<p>If you read the first part of this series, I talked at length about Inline Constant Caches (<code class="language-plaintext highlighter-rouge">IC</code>). Well, they’re only one of the 4 types of “inline caches”.
+The other 3 are caches for instance variable access (<code class="language-plaintext highlighter-rouge">@ivar</code>), class variable access (<code class="language-plaintext highlighter-rouge">@@cvar</code>) and then for “once” operations.</p>
+
+<p>All 4 are collocated in the same buffer, and <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> keeps a count for each type, to be able to address them individually:</p>
+
+<p><img src="/assets/articles/iseq-memory/is-entries.svg" alt="" /></p>
+
+<p>At that point you might wonder, what are these “once” caches for? Well they’re used by two rarely used Ruby features.
+Out of the hundreds of thousands of ISeqs in Intercom and its dependencies, only 53 of them (0.01%) actually had one or more “once” caches.</p>
+
+<p>The two features in question are interpolated regexps with the <code class="language-plaintext highlighter-rouge">/o</code> modifier:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">foo</span> <span class="o">=~</span> <span class="sr">/a</span><span class="si">#{</span><span class="n">x</span><span class="si">}</span><span class="sr">/o</span>
+</code></pre></div></div>
+
+<p>And <code class="language-plaintext highlighter-rouge">END</code> blocks:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">END</span> <span class="p">{</span> <span class="nb">puts</span> <span class="mi">1</span> <span class="p">}</span>
+</code></pre></div></div>
+
+<p>Both of these features are compiled using the <code class="language-plaintext highlighter-rouge">once</code> instruction, whose role is to evaluate a block of code only once and store its result.
+To do that, the <code class="language-plaintext highlighter-rouge">once</code> instruction needs 16 bytes of memory: 8 bytes to be used as a mutex to ensure two threads won’t compute the same value concurrently,
+and 8 bytes to store the result of the computation.</p>
+
+<p>That’s why every <code class="language-plaintext highlighter-rouge">once</code> instruction gets an associated “inline cache”.</p>
+
+<p>But since both features are extremely rarely used, reserving 4 bytes in every ISeq for that seems wasteful.
+Hence I decided to move that cache outside the ISeq, instead <a href="https://github.com/ruby/ruby/pull/20312/changes/6e8574d48244a55fc8d5413f0cef301d03cc7251">I made them into standalone 32-byte objects</a>.
+As a result, every <code class="language-plaintext highlighter-rouge">once</code> instruction would use 16 more bytes, but every single ISeq would be 4 bytes smaller, quite a good deal.</p>
+
+<p>The problem now is that I needed another 4 bytes to reach the 256-byte target.
+I seriously considered doing the exact same thing with class variable caches, since class variables are quite rarely used because of their very wonky semantics.
+According to my LLM, in Intercom, only 1,074 ISeqs (0.21%) had one or more class variable caches, so that would have been justifiable,
+but I was a bit worried that perhaps they were still popular in other codebases.</p>
+
+<p>Instead I searched for another member that could be made smaller, and I found <code class="language-plaintext highlighter-rouge">enum rb_iseq_type type</code>.
+It had only 9 possible values, but was occupying 4 full bytes.
+<a href="https://github.com/ruby/ruby/pull/20312/changes/9aa0275e090c6848e8e57ed3f3a5626d2f350ebe">So I shrank it to a single byte, and repacked the struct again to reclaim the final full byte</a>.</p>
+
+<p><code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> was finally exactly 256 bytes, resulting in a net reduction of memory usage by ~27MiB for Intercom.</p>
+
+<p>And to make sure someone else wouldn’t inadvertently grow the struct back, I added an assertion in the code, to serve as a warning:</p>
+
+<div class="language-c highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="cp">#if defined(__linux__) || defined(__APPLE__)
+</span><span class="c1">// It's best if `rb_iseq_constant_body` remains 256B or smaller, because</span>
+<span class="c1">// Ruby is very commonly used with jemalloc, and past 256B it uses 64B of spacing,</span>
+<span class="c1">// so going just 1B over 256 would increase memory usage by 64B per iseq.</span>
+<span class="n">STATIC_ASSERT</span><span class="p">(</span><span class="n">sizeof_iseq_constant_body</span><span class="p">,</span> <span class="k">sizeof</span><span class="p">(</span><span class="k">struct</span> <span class="n">rb_iseq_constant_body</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">256</span><span class="p">);</span>
+<span class="cp">#endif
+</span></code></pre></div></div>
+
+<p>At that point I had reached the range where jemalloc uses 32-byte increments, so from now on, to bank some memory savings I’d only need to find 32 bytes.</p>
+
+<p><img src="/assets/articles/iseq-memory/jemalloc-size-classes.svg" alt="" /></p>
+
+<h2 id="to-be-continued">To Be Continued</h2>
+
+<p>But of course I didn’t stop there. In Ruby 4.1.0, the <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> struct is now just 144 bytes:</p>
+
+<p><img src="/assets/articles/iseq-memory/body-size-4.0-to-4.1.svg" alt="" /></p>
+
+<p>But that’s a story for another time. I need to start packing for a trip, so part 3 might take a few days.</p>]]></content><author><name></name></author><category term="ruby" /><category term="performance" /><summary type="html"><![CDATA[In the previous post, I mentioned that the biggest contributor to Ruby memory usage was Instruction Sequences (ISeq) and particularly, the rb_iseq_constant_body struct and the ones associated with it.]]></summary></entry><entry><title type="html">Shrinking Ruby Memory Part 1: Constant Paths</title><link href="https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html" rel="alternate" type="text/html" title="Shrinking Ruby Memory Part 1: Constant Paths" /><published>2026-12-25T10:00:00+00:00</published><updated>2026-12-25T10:00:00+00:00</updated><id>https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths</id><content type="html" xml:base="https://byroot.github.io/ruby/performance/2026/12/25/shrinking-memory-constant-paths.html"><![CDATA[<p>If you follow Ruby-related news, you have likely seen Peter’s blog post about <a href="https://railsatscale.com/2026-12-19-ruby-4-1-is-the-most-memory-efficient-version-of-ruby/">Ruby 4.1 being the most memory-efficient version of Ruby so far</a>.
 The post covers <a href="/ruby/performance/2026/08/05/shrinking-ruby-hashes.html">my changes to reduce Hash memory usage</a>, plus a handful of changes Peter and Luke made to make instruction sequences smaller.
 But between November and December, I also merged about 90 patches to shrink instruction sequences and associated structures, and I’d like to go into more detail here.</p>
 
@@ -75,7 +322,7 @@ Each executable unit (method, proc, etc.) is turned into an ISeq object:</p>
 <p>But these objects don’t only hold the bytecode, they also keep quite a lot of metadata about it, such as how many arguments are accepted, the source code path and line number, etc.
 For smaller methods, the metadata actually uses way more memory than the actual bytecode.</p>
 
-<p>For example, on Ruby 4.0, the smallest possible ISeq, an empty script, only has two instructions (so <code class="language-plaintext highlighter-rouge">16B</code>), but with the metadata that totals to <code class="language-plaintext highlighter-rouge">464B</code>.</p>
+<p>For example, on Ruby 4.0, the smallest possible ISeq, an empty script, only has two instructions (so 16B), but with the metadata that totals to 464B.</p>
 <div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="n">iseq</span> <span class="o">=</span> <span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="p">.</span><span class="nf">compile</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
 <span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="n">iseq</span><span class="p">.</span><span class="nf">disasm</span>
 <span class="o">==</span> <span class="ss">disasm: </span><span class="c1">#&lt;ISeq:&lt;compiled&gt;@&lt;compiled&gt;:1 (1,0)-(1,0)&gt;</span>
@@ -137,7 +384,7 @@ list referenced by the constant cache (<code class="language-plaintext highlight
 <p><img src="/assets/articles/iseq-memory/constant-cache.svg" alt="" /></p>
 
 <p>The main motivator for that change was performance, not memory.
-In terms of memory, it was mostly neutral. The actual bytecode shrank significantly, but these new <code class="language-plaintext highlighter-rouge">segments</code> buffers made it roughly even, at <code class="language-plaintext highlighter-rouge">8B</code> per segment, plus <code class="language-plaintext highlighter-rouge">8B</code> for the NULL terminator.</p>
+In terms of memory, it was mostly neutral. The actual bytecode shrank significantly, but these new <code class="language-plaintext highlighter-rouge">segments</code> buffers made it roughly even, at 8B per segment, plus 8B for the NULL terminator.</p>
 
 <p>What Richard identified was that it’s fairly common for the same constant reference to be repeated many times, hence, deduplicating them could save a significant amount of memory,
 so what they suggested was “simply” to deduplicate them.</p>
@@ -190,13 +437,13 @@ as it is required to be able to turn an <code class="language-plaintext highligh
 <p>The 3 other bits of tagging are just denormalization. The VM often needs to check if an <code class="language-plaintext highlighter-rouge">ID</code> adheres to some rules such as being a valid constant name, or a valid instance variable name.
 This saves having to look up the actual Ruby string that is backing the Symbol. Instead, we can just check if a certain bit is set on the ID.</p>
 
-<p>At that point, shapes were <code class="language-plaintext highlighter-rouge">32B</code> large, but with <code class="language-plaintext highlighter-rouge">5B</code> of padding:</p>
+<p>At that point, shapes were 32B large, but with 5B of padding:</p>
 
 <p><img src="/assets/articles/iseq-memory/shape-before.svg" alt="" /></p>
 
-<p>So if I could reclaim <code class="language-plaintext highlighter-rouge">3B</code> somewhere, I could shrink them to <code class="language-plaintext highlighter-rouge">24B</code>.</p>
+<p>So if I could reclaim 3B somewhere, I could shrink them to 24B.</p>
 
-<p>That’s where I figured <a href="https://github.com/ruby/ruby/pull/20171">I could only store the <code class="language-plaintext highlighter-rouge">serial</code> instead of the entire <code class="language-plaintext highlighter-rouge">ID</code>, saving a full <code class="language-plaintext highlighter-rouge">4B</code></a>.
+<p>That’s where I figured <a href="https://github.com/ruby/ruby/pull/20171">I could only store the <code class="language-plaintext highlighter-rouge">serial</code> instead of the entire <code class="language-plaintext highlighter-rouge">ID</code>, saving a full 4B</a>.
 That meant being a bit slower when the full <code class="language-plaintext highlighter-rouge">ID</code> was needed, but in the case of shapes, it’s only needed in rarely used code paths (e.g. <code class="language-plaintext highlighter-rouge">Object#instance_variables</code>):</p>
 
 <p><img src="/assets/articles/iseq-memory/shape-after.svg" alt="" /></p>
@@ -214,8 +461,8 @@ so I decided to finally give an LLM a try, so it could write that script for me,
 
 <p><img src="/assets/articles/iseq-memory/const-path-segments.svg" alt="" /></p>
 
-<p>In the Intercom application and its dependencies, half of the constant references contained a single segment, which means we allocated a full <code class="language-plaintext highlighter-rouge">16B</code> buffer,
-referenced by an <code class="language-plaintext highlighter-rouge">8B</code> pointer, to store <code class="language-plaintext highlighter-rouge">4B</code> of useful data. Quite a lot of waste.</p>
+<p>In the Intercom application and its dependencies, half of the constant references contained a single segment, which means we allocated a full 16B buffer,
+referenced by an 8B pointer, to store 4B of useful data. Quite a lot of waste.</p>
 
 <p>The classic trick in this case, and you’ll see it mentioned many, many times in further patches, is pointer tagging.
 Because of alignment rules, the low 3 bits of pointers returned by <code class="language-plaintext highlighter-rouge">malloc</code> are guaranteed to be 0, so they can be used to “tag” the pointer
@@ -225,7 +472,7 @@ to indicate whether it’s a real pointer to an allocated memory region, or an �
 “immediate” objects like <code class="language-plaintext highlighter-rouge">1</code> that are tagged as <code class="language-plaintext highlighter-rouge">(1 &lt;&lt; 1) + 1 # =&gt; 3</code>.</p>
 
 <p>In the case of constant paths, my idea was to directly store the single <code class="language-plaintext highlighter-rouge">ID</code> composing the constant path as a tagged pointer
-instead of allocating the buffer, saving <code class="language-plaintext highlighter-rouge">16B</code> per constant reference in the process.</p>
+instead of allocating the buffer, saving 16B per constant reference in the process.</p>
 
 <p>But once I got that working, since constant paths with two segments were also quite common, I figured I could go a bit further,
 and instead of storing each segment as an <code class="language-plaintext highlighter-rouge">ID</code>, I could store its serial.</p>
@@ -252,7 +499,7 @@ I decided that reducing serials to 29 bits<sup id="fnref:1"><a href="#fn:1" clas
 
 <p><img src="/assets/articles/iseq-memory/const-path-bits.svg" alt="" /></p>
 
-<p>In addition, since after that change, all constant names could be packed in <code class="language-plaintext highlighter-rouge">4B</code>, the original NULL-terminated list could also shrink from <code class="language-plaintext highlighter-rouge">8B</code> per entry to just <code class="language-plaintext highlighter-rouge">4B</code>.</p>
+<p>In addition, since after that change, all constant names could be packed in 4B, the original NULL-terminated list could also shrink from 8B per entry to just 4B.</p>
 
 <p>In total, this set of patches reclaimed about 13.5 MiB of ISeq memory footprint for Intercom and its dependencies, with no extra locks or global tables.
 For comparison, the initially proposed reference counting solution would have only saved 9 MiB.</p>
@@ -265,7 +512,7 @@ They were definitely extremely valuable for my investigation, though.</p>
 <h2 id="side-benefits">Side Benefits</h2>
 
 <p>Another side benefit of ensuring that serials always have a few free bits is that I was able to simplify and shrink a very important data structure in the Ruby VM: <code class="language-plaintext highlighter-rouge">id_table</code>.
-It’s used a <strong>lot</strong> across the VM, it’s a fairly classic open addressed, unordered, hash-table, whose keys are IDs, and values are pointer sized (<code class="language-plaintext highlighter-rouge">8B</code>).</p>
+It’s used a <strong>lot</strong> across the VM, it’s a fairly classic open addressed, unordered, hash-table, whose keys are IDs, and values are pointer sized (8B).</p>
 
 <p>Since the table knows the keys are always IDs, it uses the same trick I used in shapes and in constant paths. It actually only stores the 32bit serial, making that hash table
 more compact.</p>
@@ -274,7 +521,7 @@ more compact.</p>
 At one bit per key, on paper that bitmap was very negligible in terms of memory usage, nothing to really care about.</p>
 
 <p>But as I mentioned before, allocators don’t always hand you the exact size that was requested. They round up.
-And it turns out that when using the very popular <code class="language-plaintext highlighter-rouge">jemalloc</code>, this bitmap caused most instances of <code class="language-plaintext highlighter-rouge">id_table</code> to be promoted one size class higher:</p>
+And it turns out that when using the very popular jemalloc, this bitmap caused most instances of <code class="language-plaintext highlighter-rouge">id_table</code> to be promoted one size class higher:</p>
 
 <p><img src="/assets/articles/iseq-memory/id-table-before.svg" alt="" /></p>
 
@@ -282,12 +529,12 @@ And it turns out that when using the very popular <code class="language-plaintex
 
 <p><img src="/assets/articles/iseq-memory/id-table-after.svg" alt="" /></p>
 
-<p>Overall, this small change saved <code class="language-plaintext highlighter-rouge">~9MiB</code> on Intercom, and incidentally, it made the <code class="language-plaintext highlighter-rouge">id_table</code> implementation way simpler since that was already how <code class="language-plaintext highlighter-rouge">id_table</code> worked on 32 bit architectures,
+<p>Overall, this small change saved ~9MiB on Intercom, and incidentally, it made the <code class="language-plaintext highlighter-rouge">id_table</code> implementation way simpler since that was already how <code class="language-plaintext highlighter-rouge">id_table</code> worked on 32 bit architectures,
 where serials already had some free bits. So win-win.</p>
 
 <h2 id="general-32bit-ids">General 32bit IDs?</h2>
 
-<p>As a quick side note, while I was working on that patch, I kept thinking that it wouldn’t be too hard to make <code class="language-plaintext highlighter-rouge">ID</code> always <code class="language-plaintext highlighter-rouge">4B</code>.
+<p>As a quick side note, while I was working on that patch, I kept thinking that it wouldn’t be too hard to make <code class="language-plaintext highlighter-rouge">ID</code> always 4B.
 That would only require limiting serials to 28 bits, hence only allowing ~268M distinct IDs, or reclaiming one of the tag bits somehow.</p>
 
 <p>Since a lot of the VM internal structures store IDs, it could have some nice ripple effects.</p>
@@ -387,7 +634,7 @@ it’s not that rare.</p>
 share their IC, meaning they use less memory and only have to do the slow resolution once.
 It also means fewer ICs to track in the global table.</p>
 
-<p>On Intercom, that only saved <code class="language-plaintext highlighter-rouge">~3MiB</code>, but it made me feel better.</p>
+<p>On Intercom, that only saved ~3MiB, but it made me feel better.</p>
 
 <p>Also, in the future, I think this could be improved further, because while it’s not that common to reference the same constant multiple times
 in the same ISeq, it’s very common to reference it multiple times in the same file.</p>
@@ -419,7 +666,7 @@ So pretty wasteful.</p>
 <span class="k">end</span>
 </code></pre></div></div>
 
-<p>This also resulted in many IC entries that would otherwise be useless being freed, saving another <code class="language-plaintext highlighter-rouge">~4.2 MiB</code>.
+<p>This also resulted in many IC entries that would otherwise be useless being freed, saving another ~4.2 MiB.
 Even though some of these may be recreated later at runtime, likely only a minority.</p>
 
 <h2 id="to-be-continued">To Be Continued</h2>
@@ -431,6 +678,8 @@ Even though some of these may be recreated later at runtime, likely only a minor
 <p>Next time I’ll talk about the <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> struct, and how I shrank it by 50%, that’s where the bigger gains were.</p>
 
 <p>Happy Ruby release day!</p>
+
+<p>Edit: <a href="/ruby/performance/2026/12/26/shrinking-memory-iseq-constant-body.html">Part 2 is now available</a>.</p>
 <div class="footnotes" role="doc-endnotes">
   <ol>
     <li id="fn:1">
@@ -4957,473 +5206,4 @@ And all that improves performance for both single-threaded and multi-ractor appl
       <p>Pun intended. <a href="#fnref:3" class="reversefootnote" role="doc-backlink">&#8617;</a></p>
     </li>
   </ol>
-</div>]]></content><author><name></name></author><category term="ruby" /><category term="performance" /><summary type="html"><![CDATA[In two previous posts, I explained that one of the big blockers for Ractors’ viability is that while they’re supposed to run fully in parallel, in many cases, they’d perform worse than a single thread because there were numerous codepaths in the Ruby virtual machine and runtime that were still protected by the global VM lock.]]></summary></entry><entry><title type="html">What’s wrong with the JSON gem API?</title><link href="https://byroot.github.io/ruby/json/2025/08/02/whats-wrong-with-the-json-gem-api.html" rel="alternate" type="text/html" title="What’s wrong with the JSON gem API?" /><published>2025-08-02T09:03:51+00:00</published><updated>2025-08-02T09:03:51+00:00</updated><id>https://byroot.github.io/ruby/json/2025/08/02/whats-wrong-with-the-json-gem-api</id><content type="html" xml:base="https://byroot.github.io/ruby/json/2025/08/02/whats-wrong-with-the-json-gem-api.html"><![CDATA[<p>As I mentioned at the start of my <a href="/ruby/json/2024/12/15/optimizing-ruby-json-part-1.html">Optimizing Ruby’s JSON</a> series of posts,
-performance isn’t why I candidated to be the new gem’s maintainer.</p>
-
-<p>The actual reason is that the gem has many APIs that I think aren’t very good, and some that are outright dangerous.</p>
-
-<p>As a gem user, it’s easy to be annoyed at deprecations and breaking changes.
-It’s noisy and creates extra work, so I entirely understand that people may suffer from deprecation fatigue.
-But while it occasionally happens to run into mostly cosmetic deprecations that aren’t really worth the churn they cause (and that annoys me a lot too),
-most of the time there’s a good reason for them, it just is very rarely conveyed to the users, and even more rarely discussed,
-so let’s do that for once.</p>
-
-<p>So I’d like to go over some of the API changes and deprecations I already implemented or will likely implement soon,
-given it’s a good occasion to explain why the change is valuable, and to talk about API design more broadly.</p>
-
-<h2 id="dealing-with-deprecations-in-ruby">Dealing With Deprecations in Ruby</h2>
-
-<p>But before I delve into deprecated API, I’d like to mention how to effectively deal with deprecations in modern Ruby.</p>
-
-<p>Since Ruby 2.7, warning messages emitted with <code class="language-plaintext highlighter-rouge">Kernel#warn</code> are categorized, and one of the available categories is <code class="language-plaintext highlighter-rouge">:deprecated</code>.
-By default, deprecation warnings are silenced; to display them, you must enable the <code class="language-plaintext highlighter-rouge">:deprecated</code> category like so:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">Warning</span><span class="p">[</span><span class="ss">:deprecated</span><span class="p">]</span> <span class="o">=</span> <span class="kp">true</span>
-</code></pre></div></div>
-
-<p>It is very highly recommended to do so in your test suite, so much so that Rails and Minitest will do it by default.</p>
-
-<p>However, if you are using RSpec, you’ll have to do it yourself in your <code class="language-plaintext highlighter-rouge">spec_helper.rb</code> file, because we’ve tried to get
-<a href="https://github.com/rspec/rspec/issues/37">RSpec to do it too for over four years now, but without success</a>.
-But I’m still hopeful <a href="https://github.com/rspec/rspec/pull/161">it will eventually happen</a>.</p>
-
-<p>Another useful thing to know about Ruby’s <code class="language-plaintext highlighter-rouge">Kernel#warn</code> method is that under the hood, it calls the <code class="language-plaintext highlighter-rouge">Warning.warn</code> method,
-allowing you to redefine it and customize its behavior.</p>
-
-<p>For instance, you could turn warnings into errors like this:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">module</span> <span class="nn">Warning</span>
-  <span class="k">def</span> <span class="nf">warn</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
-    <span class="k">raise</span> <span class="n">message</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-</code></pre></div></div>
-
-<p>Doing so both ensures warnings aren’t missed, and helps tracking them down as you’ll get an exception with a full backtrace
-rather than a warning that points at a single call-site that may not necessarily help you find the problem.</p>
-
-<p>This is a pattern I use in most of my own projects, and that <a href="https://github.com/rails/rails/blob/add5a73b26e78d6b13945525874749ae40af21c7/tools/strict_warnings.rb">I also included into Rails’ own test suite</a>.
-For larger projects, where being deprecation-free all the time may be complicated, there’s also the more sophisticated <a href="https://github.com/Shopify/deprecation_toolkit"><code class="language-plaintext highlighter-rouge">deprecation_toolkit</code> gem</a>.</p>
-
-<h2 id="the-create_additions-option">The create_additions Option</h2>
-
-<p>Now, let’s start with the API that convinced me to request maintainership.</p>
-
-<p>Do you know the difference between <code class="language-plaintext highlighter-rouge">JSON.load</code> and <code class="language-plaintext highlighter-rouge">JSON.parse</code>?</p>
-
-<p>There’s more than one, but the main difference is that it has a different set of options enabled by default, and notably
-one that is a massive footgun: <code class="language-plaintext highlighter-rouge">create_additions: true</code>.</p>
-
-<p>This option is so bad that <a href="https://github.com/rubocop/rubocop/pull/3448">Rubocop’s default set of rules bans <code class="language-plaintext highlighter-rouge">JSON.load</code> outright for security reasons</a>,
-and it has been involved in more than one <a href="https://discuss.rubyonrails.org/t/cve-2023-27531-possible-deserialization-of-untrusted-data-vulnerability-in-kredis-json/82467">security vulnerabilities</a>.</p>
-
-<p>Let’s dig into what it does:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">require</span> <span class="s2">"json"</span>
-
-<span class="k">class</span> <span class="nc">Point</span>
-  <span class="k">class</span> <span class="o">&lt;&lt;</span> <span class="nb">self</span>
-    <span class="k">def</span> <span class="nf">json_create</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-      <span class="n">new</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"x"</span><span class="p">],</span> <span class="n">data</span><span class="p">[</span><span class="s2">"y"</span><span class="p">])</span>
-    <span class="k">end</span>
-  <span class="k">end</span>
-
-  <span class="k">def</span> <span class="nf">initialize</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
-    <span class="vi">@x</span> <span class="o">=</span> <span class="n">x</span>
-    <span class="vi">@y</span> <span class="o">=</span> <span class="n">y</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-
-<span class="n">document</span> <span class="o">=</span> <span class="o">&lt;&lt;~</span><span class="no">'JSON'</span><span class="sh">
-  {
-    "json_class": "Point",
-    "x": 123.456,
-    "y": 789.321
-  }
-</span><span class="no">JSON</span>
-
-<span class="nb">p</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="n">document</span><span class="p">)</span>
-<span class="c1"># =&gt; {"json_class" =&gt; "Point", "x" =&gt; 123.456, "y" =&gt; 789.321}</span>
-
-<span class="nb">p</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="n">document</span><span class="p">)</span>
-<span class="c1"># =&gt; #&lt;Point:0x00000001007f6d08 @x=123.456, @y=789.321&gt;</span>
-</code></pre></div></div>
-
-<p>So what the <code class="language-plaintext highlighter-rouge">create_additions: true</code> parsing option does is that when it notices an object with the special key <code class="language-plaintext highlighter-rouge">"json_class"</code>,
-It resolves the constant and calls <code class="language-plaintext highlighter-rouge">#json_create</code> on it with the object.</p>
-
-<p>By itself, this isn’t really a security vulnerability, as only classes with a <code class="language-plaintext highlighter-rouge">.json_create</code> method can be instantiated this way.
-But if you’ve been using Ruby for a long time, this may remind you of similar issues with gems like <code class="language-plaintext highlighter-rouge">YAML</code> where similar capabilities
-were exploited.</p>
-
-<p>That’s the problem with these sorts of duck-typed APIs: they are way too global.</p>
-
-<p>You can have a piece of code using <code class="language-plaintext highlighter-rouge">JSON.load</code> that is perfectly safe on its own, but then if it’s embedded in an application
-that also loads some other piece of code that defines some <code class="language-plaintext highlighter-rouge">.json_create</code> methods you weren’t expecting, you may end up with
-an unforeseen vulnerability.</p>
-
-<p>But even if you don’t define any <code class="language-plaintext highlighter-rouge">json_create</code> methods, the gem will always define one on <code class="language-plaintext highlighter-rouge">String</code>:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="nb">require</span> <span class="s2">"json"</span>
-<span class="o">&gt;&gt;</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="s1">'{"json_class": "String", "raw": [112, 119, 110, 101, 100]}'</span><span class="p">)</span>
-<span class="o">=&gt;</span> <span class="s2">"pwned"</span>
-</code></pre></div></div>
-
-<p>Here again, you probably need to find some specific circumstances to exploit that, but you can probably see how this
-trick can be used to bypass a validation check of some sort.</p>
-
-<p>So what do I plan to do about it? Several things.</p>
-
-<p>First, I deprecated the implicit <code class="language-plaintext highlighter-rouge">create_additions: true</code> option. If you use <code class="language-plaintext highlighter-rouge">JSON.load</code> for that feature, a deprecation
-warning will be emitted, asking to use <code class="language-plaintext highlighter-rouge">JSON.unsafe_load</code> instead:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">require</span> <span class="s2">"json"</span>
-<span class="no">Warning</span><span class="p">[</span><span class="ss">:deprecated</span><span class="p">]</span> <span class="o">=</span> <span class="kp">true</span>
-<span class="no">JSON</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="s1">'{"json_class": "String", "raw": [112, 119, 110, 101, 100]}'</span><span class="p">)</span>
-<span class="c1"># /tmp/j.rb:3: warning: JSON.load implicit support for `create_additions: true`</span>
-<span class="c1"># is deprecated and will be removed in 3.0,</span>
-<span class="c1"># use JSON.unsafe_load or explicitly pass `create_additions: true`</span>
-</code></pre></div></div>
-
-<p>That being said, considering how wonky this feature is, I’m also considering extracting it into another gem.</p>
-
-<p>This used to be impossible, as it was baked deep into the both the C and the Java parsers,
-but <a href="https://github.com/ruby/json/pull/774">I recently refactored it to be pure Ruby code using a callback exposed by the parsers</a>.</p>
-
-<p>Now you can provide a <code class="language-plaintext highlighter-rouge">Proc</code> to <code class="language-plaintext highlighter-rouge">JSON.load</code>, the parser will invoke it for every parsed value, allowing you to substitute
-a value by another:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">cb</span> <span class="o">=</span> <span class="o">-&gt;</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="k">do</span>
-  <span class="k">case</span> <span class="n">obj</span>
-  <span class="k">when</span> <span class="no">String</span>
-    <span class="n">obj</span><span class="p">.</span><span class="nf">upcase</span>
-  <span class="k">else</span>
-    <span class="n">obj</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-
-<span class="nb">p</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="s1">'["a", {"b": 1}]'</span><span class="p">,</span> <span class="n">cb</span><span class="p">)</span>
-<span class="c1"># =&gt; ["A", {"B" =&gt; 1}]</span>
-</code></pre></div></div>
-
-<p>Prior to that change, <code class="language-plaintext highlighter-rouge">JSON.load</code> already accepted a Proc, but its return value was ignored.</p>
-
-<p>The nice thing is that this callback also now serves as a much safer and flexible way to handle the serialization of rich objects.
-For instance, you could implement something like this:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">types</span> <span class="o">=</span> <span class="p">{</span>
-  <span class="s2">"range"</span> <span class="o">=&gt;</span> <span class="no">MyRangeType</span>
-<span class="p">}</span>
-<span class="n">cb</span> <span class="o">=</span> <span class="o">-&gt;</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="k">do</span>
-  <span class="k">case</span> <span class="n">obj</span>
-  <span class="k">when</span> <span class="no">Hash</span>
-    <span class="k">if</span> <span class="n">type</span> <span class="o">=</span> <span class="n">types</span><span class="p">[</span><span class="n">obj</span><span class="p">[</span><span class="s2">"__type"</span><span class="p">]]</span>
-      <span class="n">type</span><span class="p">.</span><span class="nf">load</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
-    <span class="k">else</span>
-      <span class="n">obj</span>
-    <span class="k">end</span>
-  <span class="k">else</span>
-    <span class="n">obj</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-</code></pre></div></div>
-
-<p>While this requires more code from the user, it gives much tighter control over the deserialization,
-but more importantly, it isn’t global anymore.
-If a library uses this feature to deserialize trusted data, its callback is never going to be invoked by another library
-like it’s the case with the old <code class="language-plaintext highlighter-rouge">Class#json_create</code> API.</p>
-
-<p>The obvious solution would have been to follow the same route as <code class="language-plaintext highlighter-rouge">YAML</code>, with its <code class="language-plaintext highlighter-rouge">permitted_classes</code> argument, but
-in my opinion, it wouldn’t have addressed the root of the problem, and it makes for a very unpleasant API to use.</p>
-
-<p>Instead, I believe this Proc interface provides the same functionality as before, but in a way that is both more
-flexible and safer.</p>
-
-<p>I think this is a clear case for deprecation, given it is very rarely needed, has security implications, and surprises users.</p>
-
-<h2 id="parsing-of-duplicate-keys">Parsing of Duplicate Keys</h2>
-
-<p>Another behavior of the parser I recently deprecated is the treatment of duplicate keys.
-Consider the following code:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">p</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="s1">'{"a": 1, "a": 2}'</span><span class="p">)[</span><span class="s2">"a"</span><span class="p">]</span>
-</code></pre></div></div>
-
-<p>What do you think it should return? You could argue that the first key or the last key should win, or that this should
-result in a parse error.</p>
-
-<p>Unfortunately, JSON is a bit of a “post-specified” format, as in it started as <a href="https://www.json.org/json-en.html">an extremely simple document</a>.
-All it says about “objects” is:</p>
-
-<blockquote>
-  <p>An object is an unordered set of name/value pairs.
-An object begins with <code class="language-plaintext highlighter-rouge">{</code> and ends with <code class="language-plaintext highlighter-rouge">}</code>.
-Each name is followed by <code class="language-plaintext highlighter-rouge">:</code> and the name/value pairs are separated by <code class="language-plaintext highlighter-rouge">,</code>.</p>
-</blockquote>
-
-<p>That’s it, that’s the extent of the specification, as you can see, there is no mention of what a parser should do if it encounters a duplicate key.</p>
-
-<p>Later on, various standardisation bodies tried to specify JSON based on the implementations out there.</p>
-
-<p>Hence, we now have IETF’s STD 90, also known as <a href="https://datatracker.ietf.org/doc/html/rfc8259">RFC 8259</a>, which states:</p>
-
-<blockquote>
-  <p>Many implementations report the last name/value pair only.
-Other implementations report an error or fail to parse the object,
-and some implementations report all of the name/value pairs, including duplicates.</p>
-</blockquote>
-
-<p>In other words, it acknowledges most implementations return the last seen pair, but doesn’t prescribe any particular behavior.</p>
-
-<p>There’s also the <a href="https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf">ECMA-404 standard</a></p>
-
-<blockquote>
-  <p>The JSON syntax does not impose any restrictions on the strings used as names,
-does not require that name strings be unique, and does not assign any significance to the ordering of name/value pairs.
-These are all semantic considerations that may be defined by
-JSON processors or in specifications defining specific uses of JSON for data interchange.</p>
-</blockquote>
-
-<p>Which is pretty much the specification language equivalent of: 🤷‍♂️.</p>
-
-<p>The problem with under-specified formats is that they can sometimes be exploited, the classic example being
-<a href="https://en.wikipedia.org/wiki/HTTP_request_smuggling">HTTP request smuggling</a>.</p>
-
-<p>And while it wasn’t an exploitation per se, <a href="https://hackerone.com/reports/3000510#activity-32819479">a security issue happened to Hacker One</a>,
-in part because of that behavior.
-Technically, the bug was on the JSON generation side, but if the JSON’s gem parser didn’t silently accept duplicated keys,
-they would have caught it early in development.</p>
-
-<p>That’s why starting from version <code class="language-plaintext highlighter-rouge">2.13.0</code>, <code class="language-plaintext highlighter-rouge">JSON.parse</code> <a href="https://github.com/ruby/json/pull/818">now accepts a new <code class="language-plaintext highlighter-rouge">allow_duplicate_key:</code> keyword argument</a>,
-and if not explicitly allowed, a deprecation warning is emitted if a duplicate key is encountered:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="nb">require</span> <span class="s2">"json"</span>
-<span class="no">Warning</span><span class="p">[</span><span class="ss">:deprecated</span><span class="p">]</span> <span class="o">=</span> <span class="kp">true</span>
-
-<span class="nb">p</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="s1">'{"a": 1, "a": 2}'</span><span class="p">)</span>
-<span class="c1"># =&gt; {"a" =&gt; 2}</span>
-
-<span class="c1"># /tmp/j.rb:4: warning: detected duplicate key "a" in JSON object.</span>
-<span class="c1"># This will raise an error in json 3.0 unless enabled via `allow_duplicate_key: true`</span>
-<span class="c1">#at line 1 column 1</span>
-</code></pre></div></div>
-
-<p>As mentioned in the warning message, I plan to change the default behavior to be an error in the next major version, but of course
-it will always be possible to explicitly allow for duplicate keys, for the rare cases where it’s needed.</p>
-
-<p>Here again, I think this deprecation is justified because duplicated keys are rare, but also almost always a mistake,
-hence I expect few people to need to change anything, and the ones who do will likely learn about a previously unnoticed
-mistake in their application.</p>
-
-<h2 id="the-to_json-and-to_s-methods">The to_json And to_s Methods</h2>
-
-<p>Before you gasp in horror, don’t worry, I don’t plan on deprecating the <code class="language-plaintext highlighter-rouge">Object#to_json</code> method, ever.
-It is way too widespread for this to ever be acceptable.</p>
-
-<p>But that doesn’t mean this API is good, nor that nothing should be done about it.</p>
-
-<p>At the center of the <code class="language-plaintext highlighter-rouge">json</code> gem API, there’s the notion that objects can define themselves how they should be
-serialized into JSON by responding to the <code class="language-plaintext highlighter-rouge">to_json</code> method.</p>
-
-<p>At first sight, it seems like a perfectly fine API, it’s an interface that objects can implement, fairly classic object-oriented design.</p>
-
-<p>Here’s an example that changes how <code class="language-plaintext highlighter-rouge">Time</code> objects are serialized.</p>
-
-<p>By default, <code class="language-plaintext highlighter-rouge">json</code> will call <code class="language-plaintext highlighter-rouge">#to_s</code> on objects it doesn’t know how to handle:</p>
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">generate</span><span class="p">({</span> <span class="ss">created_at: </span><span class="no">Time</span><span class="p">.</span><span class="nf">now</span> <span class="p">})</span>
-<span class="p">{</span><span class="s2">"created_at"</span><span class="ss">:"2025-08-02 13:03:32 +0200"</span><span class="p">}</span>
-</code></pre></div></div>
-
-<p>But we can instruct it to instead serialize <code class="language-plaintext highlighter-rouge">Time</code> using the ISO8601 / <a href="https://datatracker.ietf.org/doc/html/rfc3339">RFC 3339</a>
-format:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">class</span> <span class="nc">Time</span>
-  <span class="k">def</span> <span class="nf">to_json</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
-    <span class="n">iso8601</span><span class="p">(</span><span class="mi">3</span><span class="p">).</span><span class="nf">to_json</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-
-<span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">generate</span><span class="p">({</span> <span class="ss">created_at: </span><span class="no">Time</span><span class="p">.</span><span class="nf">now</span> <span class="p">})</span>
-<span class="p">{</span><span class="s2">"created_at"</span><span class="ss">:"2025-08-02T13:05:04.160+02:00"</span><span class="p">}</span>
-</code></pre></div></div>
-
-<p>This seems all well and good, but the problem, like for the <code class="language-plaintext highlighter-rouge">.json_create</code> method, is that this is a global behavior.
-An application may very well need to serialize dates in different ways in different contexts.</p>
-
-<p>Worse, in the context of a library, say an API client that needs to serialize <code class="language-plaintext highlighter-rouge">Time</code> in a specific way, it’s not really
-possible to use this API, you can’t assume it’s acceptable to change such a global behavior, given you know nothing about the application in which you’ll run.</p>
-
-<p>So to me, there are two problems here. First, using <code class="language-plaintext highlighter-rouge">#to_s</code> as a fallback works for a few types, like date, but it is really not helpful
-for the overwhelming majority of other objects:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">generate</span><span class="p">(</span><span class="no">Object</span><span class="p">.</span><span class="nf">new</span><span class="p">)</span>
-<span class="s2">"#&lt;Object:0x000000011ce214a0&gt;"</span>
-</code></pre></div></div>
-
-<p>I really can’t think of a situation in which this is the behavior that you want. If <code class="language-plaintext highlighter-rouge">JSON.generate</code> ends up calling <code class="language-plaintext highlighter-rouge">to_s</code> on an object, I’m willing to bet that in 99% of the time, the developer didn’t intend for that object to be serialized, or forgot to implement a <code class="language-plaintext highlighter-rouge">#to_json</code> on it.</p>
-
-<p>Either way, it would be way more useful to raise an error, and requires that an explicit method to serialize that unknown object be provided.</p>
-
-<p>The second is that it should be possible to customize a given type serialization locally, instead of globally.</p>
-
-<p>In addition, returning a String as a JSON fragment is also not great, because it means recursively calling generators, and
-allows to generate invalid documents:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">class</span> <span class="nc">Broken</span>
-  <span class="k">def</span> <span class="nf">to_json</span>
-    <span class="nb">to_s</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-
-<span class="o">&gt;&gt;</span> <span class="no">Broken</span><span class="p">.</span><span class="nf">new</span><span class="p">.</span><span class="nf">to_json</span>
-<span class="o">=&gt;</span> <span class="s2">"#&lt;Broken:0x0000000123054050&gt;"</span>
-<span class="o">&gt;&gt;</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">parse</span><span class="p">(</span><span class="no">Broken</span><span class="p">.</span><span class="nf">new</span><span class="p">.</span><span class="nf">to_json</span><span class="p">)</span>
-<span class="c1">#&gt; JSON::ParserError: unexpected character: '#&lt;Broken:0x000000011c9377a0&gt;'</span>
-<span class="c1"># &gt; at line 1 column 1 </span>
-</code></pre></div></div>
-
-<p>That’s the problems the new <code class="language-plaintext highlighter-rouge">JSON::Coder</code> API is meant to solve.</p>
-
-<p>By default, <code class="language-plaintext highlighter-rouge">JSON::Coder</code> only accepts to serialize types that have a direct JSON equivalent, so <code class="language-plaintext highlighter-rouge">Hash</code>, <code class="language-plaintext highlighter-rouge">Array</code>, <code class="language-plaintext highlighter-rouge">String</code> / <code class="language-plaintext highlighter-rouge">Symbol</code>,
-<code class="language-plaintext highlighter-rouge">Integer</code>, <code class="language-plaintext highlighter-rouge">Float</code>, <code class="language-plaintext highlighter-rouge">true</code>, <code class="language-plaintext highlighter-rouge">false</code> and <code class="language-plaintext highlighter-rouge">nil</code>. Any type that doesn’t have a direct JSON equivalent produces an error:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="no">MY_JSON</span> <span class="o">=</span> <span class="no">JSON</span><span class="o">::</span><span class="no">Coder</span><span class="p">.</span><span class="nf">new</span>
-<span class="o">&gt;&gt;</span> <span class="no">MY_JSON</span><span class="p">.</span><span class="nf">dump</span><span class="p">({</span><span class="ss">a: </span><span class="mi">1</span><span class="p">})</span>
-<span class="o">=&gt;</span> <span class="s2">"{</span><span class="se">\"</span><span class="s2">a</span><span class="se">\"</span><span class="s2">:1}"</span>
-<span class="o">&gt;&gt;</span> <span class="no">MY_JSON</span><span class="p">.</span><span class="nf">dump</span><span class="p">({</span><span class="ss">a: </span><span class="no">Time</span><span class="p">.</span><span class="nf">new</span><span class="p">})</span>
-<span class="c1">#&gt; JSON::GeneratorError: Time not allowed in JSON</span>
-</code></pre></div></div>
-
-<p>But it does allow you to provide a <code class="language-plaintext highlighter-rouge">Proc</code> to define the serialization of all other types:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">MY_JSON</span> <span class="o">=</span> <span class="no">JSON</span><span class="o">::</span><span class="no">Coder</span><span class="p">.</span><span class="nf">new</span> <span class="k">do</span> <span class="o">|</span><span class="n">obj</span><span class="o">|</span>
-  <span class="k">case</span> <span class="n">obj</span>
-  <span class="k">when</span> <span class="no">Time</span>
-    <span class="n">obj</span><span class="p">.</span><span class="nf">iso8601</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
-  <span class="k">else</span>
-    <span class="n">obj</span> <span class="c1"># return `obj` to fail serialization</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-
-<span class="o">&gt;&gt;</span> <span class="no">MY_JSON</span><span class="p">.</span><span class="nf">dump</span><span class="p">({</span><span class="ss">a: </span><span class="no">Time</span><span class="p">.</span><span class="nf">new</span><span class="p">})</span>
-<span class="o">=&gt;</span> <span class="s2">"{</span><span class="se">\"</span><span class="s2">a</span><span class="se">\"</span><span class="s2">:</span><span class="se">\"</span><span class="s2">2025-08-02T14:03:15.091+02:00</span><span class="se">\"</span><span class="s2">}"</span>
-</code></pre></div></div>
-
-<p>Contrary to the <code class="language-plaintext highlighter-rouge">#to_json</code> method, here the Proc is expected to return a JSON primitive object, so you don’t have to
-concern yourself with JSON escaping rules and such, which is much safer.</p>
-
-<p>But if for some reason you do need to, you still can using <code class="language-plaintext highlighter-rouge">JSON::Fragment</code>:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">MY_JSON</span> <span class="o">=</span> <span class="no">JSON</span><span class="o">::</span><span class="no">Coder</span><span class="p">.</span><span class="nf">new</span> <span class="k">do</span> <span class="o">|</span><span class="n">obj</span><span class="o">|</span>
-  <span class="k">case</span> <span class="n">obj</span>
-  <span class="k">when</span> <span class="no">SomeRecord</span>
-    <span class="no">JSON</span><span class="o">::</span><span class="no">Fragment</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="n">obj</span><span class="p">.</span><span class="nf">json_blob</span><span class="p">)</span>
-  <span class="k">else</span>
-    <span class="n">obj</span> <span class="c1"># return `obj` to fail serialization</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-</code></pre></div></div>
-
-<p>With this new API, it’s now much easier for a gem to customize JSON generation in a local way.</p>
-
-<p>Now, as I said before, I absolutely don’t plan to deprecate <code class="language-plaintext highlighter-rouge">#to_json</code>, nor even the behavior that calls <code class="language-plaintext highlighter-rouge">#to_s</code> on unknown objects.
-Even though I think it’s a bad API, and that its replacement is way superior, the <code class="language-plaintext highlighter-rouge">#to_json</code> method has been at the center of the <code class="language-plaintext highlighter-rouge">json</code>
-gem from the beginning and would require a massive amount of work from the community to migrate out of.</p>
-
-<p>The decision to deprecate an API should always weigh the benefits against the costs.
-Here, the cost is so massive that it is unimaginable for me to even consider it.</p>
-
-<h2 id="load_default_options--dump_default_options">load_default_options / dump_default_options</h2>
-
-<p>Another set of APIs I’ve marked as deprecated are the various <code class="language-plaintext highlighter-rouge">_default_options</code> accessors.</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">dump</span><span class="p">(</span><span class="s2">"http://example.com"</span><span class="p">)</span>
-<span class="s2">"http://example.com"</span>
-<span class="o">&gt;&gt;</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">dump_default_options</span><span class="p">[</span><span class="ss">:script_safe</span><span class="p">]</span> <span class="o">=</span> <span class="kp">true</span>
-<span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="no">JSON</span><span class="p">.</span><span class="nf">dump</span><span class="p">(</span><span class="s2">"http://example.com"</span><span class="p">)</span>
-<span class="s2">"http:</span><span class="se">\/\/</span><span class="s2">example.com"</span>
-</code></pre></div></div>
-
-<p>The concept is simple: you can globally change the default options received by certain methods.</p>
-
-<p>At first sight, this might seem like a convenience, it allows you to set some option without having to pass it around
-at potentially dozens of different call sites.</p>
-
-<p>But just like <code class="language-plaintext highlighter-rouge">#to_json</code> and other APIs, this change applies to the entire application, including some dependencies that may
-not expect standard JSON methods to behave differently.</p>
-
-<p>And that’s not a hypothetical, I personally ran into a gem that was using JSON to fingerprint some object graphs, e.g.</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">def</span> <span class="nf">fingerprint</span>
-  <span class="no">Digest</span><span class="o">::</span><span class="no">SHA1</span><span class="p">.</span><span class="nf">hexdigest</span><span class="p">(</span><span class="no">JSON</span><span class="p">.</span><span class="nf">dump</span><span class="p">(</span><span class="n">some_object_graph</span><span class="p">))</span>
-<span class="k">end</span>
-</code></pre></div></div>
-
-<p>That fingerprinting method was well tested in the gem, and was working well in a few dozen applications until one
-day someone reported a bug in the gem. After some investigation, I figured the host application in question
-had modified <code class="language-plaintext highlighter-rouge">JSON.dump_default_options</code>, causing the fingerprints to be different.</p>
-
-<p>If you think about it, these sorts of global settings aren’t very different from monkey patching:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="no">JSON</span><span class="p">.</span><span class="nf">singleton_class</span><span class="p">.</span><span class="nf">prepend</span><span class="p">(</span><span class="no">Module</span><span class="p">.</span><span class="nf">new</span> <span class="p">{</span>
-  <span class="k">def</span> <span class="nf">dump</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">proc</span> <span class="o">=</span> <span class="kp">nil</span><span class="p">,</span> <span class="n">opts</span> <span class="o">=</span> <span class="p">{})</span>
-    <span class="n">opts</span> <span class="o">=</span> <span class="n">opts</span><span class="p">.</span><span class="nf">merge</span><span class="p">(</span><span class="ss">script_safe: </span><span class="kp">true</span><span class="p">)</span>
-    <span class="k">super</span>
-  <span class="k">end</span>
-<span class="p">})</span>
-</code></pre></div></div>
-
-<p>The overwhelming majority of Rubyists are very aware of the potential pitfalls of monkey patching, and some absolutely loathe it,
-yet, these sorts of global configuration APIs don’t get frowned upon as much for some reason.</p>
-
-<p>In some cases, they make sense. e.g. if the configuration is for an application, or a framework (a framework essentially being an application skeleton),
-there’s not really a need for local configuration, and a global one is simpler and easier to reason about.
-But in a library, that may in turn be used by multiple other libraries with different configuration needs, they’re a problem.</p>
-
-<p>Amusingly, <a href="https://bugs.ruby-lang.org/issues/21311#Avoiding-unexpected-globally-shared-modulesobjects">this sort of API was one of the justifications for the currently experimental namespace feature in Ruby 3.5.0dev</a>,
-which shows the <code class="language-plaintext highlighter-rouge">json</code> gem is not the only one with this problem.</p>
-
-<p>Here again, a better solution is the <code class="language-plaintext highlighter-rouge">JSON::Coder</code> API, if you want to centralize your JSON generation configuration across
-your codebase, you can allocate a singleton with your desired options:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">module</span> <span class="nn">MyLibrary</span>
-  <span class="no">JSON_CODER</span> <span class="o">=</span> <span class="no">JSON</span><span class="o">::</span><span class="no">Coder</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">script_safe: </span><span class="kp">true</span><span class="p">)</span>
-
-  <span class="k">def</span> <span class="nf">do_things</span>
-    <span class="no">JSON_CODER</span><span class="p">.</span><span class="nf">dump</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-</code></pre></div></div>
-
-<p>As a library author, you can even allow your users to substitute the configuration for one of their choosing:</p>
-
-<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">module</span> <span class="nn">MyLibrary</span>
-  <span class="k">class</span> <span class="o">&lt;&lt;</span> <span class="nb">self</span>
-    <span class="nb">attr_accessor</span> <span class="ss">:json_coder</span>
-  <span class="k">end</span>
-  <span class="vi">@json_coder</span> <span class="o">=</span> <span class="no">JSON</span><span class="o">::</span><span class="no">Coder</span><span class="p">.</span><span class="nf">new</span><span class="p">(</span><span class="ss">script_safe: </span><span class="kp">true</span><span class="p">)</span>
-
-  <span class="k">def</span> <span class="nf">do_things</span>
-    <span class="no">MyLibrary</span><span class="p">.</span><span class="nf">json_coder</span><span class="p">.</span><span class="nf">dump</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
-  <span class="k">end</span>
-<span class="k">end</span>
-</code></pre></div></div>
-
-<p>Thankfully, from what I can see of the gem’s usage, these API were very rarely used, so while they’re not a major hindrance,
-I figured the cost vs benefit is positive. And if someone really needs to set an option globally, they can monkey-patch JSON,
-the effect is the same, and at least it’s more honest.</p>
-
-<h2 id="conclusion">Conclusion</h2>
-
-<p>As mentioned previously, the decision to deprecate shouldn’t be taken lightly.
-It’s important to have empathy for the users who will have to deal with the fallout,
-and there are a few things more annoying than cosmetic deprecations.</p>
-
-<p>Yet it is also important to recognize when an API is error-prone or even outright dangerous,
-and deprecations are sometimes a necessary evil to correct course.</p>
-
-<p>Also, as you probably noticed, a common theme in most of the APIs I don’t like in the <code class="language-plaintext highlighter-rouge">json</code> gem, is global behavior and configuration.
-I’m not certain why that is. A part of it might be that as Rubyists we value simplicity and conciseness, and that historically
-the community has built its ethos as a reaction against overly verbose and ceremonial enterprise Java APIs, with their dependency injection frameworks and whatnot.</p>
-
-<p>A bit of global state or behavior can sometimes bring a lot of simplicity, but it’s a very sharp tool that needs to be handled with extreme care.</p>]]></content><author><name></name></author><category term="ruby" /><category term="json" /><summary type="html"><![CDATA[As I mentioned at the start of my Optimizing Ruby’s JSON series of posts, performance isn’t why I candidated to be the new gem’s maintainer.]]></summary></entry></feed>
+</div>]]></content><author><name></name></author><category term="ruby" /><category term="performance" /><summary type="html"><![CDATA[In two previous posts, I explained that one of the big blockers for Ractors’ viability is that while they’re supposed to run fully in parallel, in many cases, they’d perform worse than a single thread because there were numerous codepaths in the Ruby virtual machine and runtime that were still protected by the global VM lock.]]></summary></entry></feed>

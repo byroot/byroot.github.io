@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="968" height="370" viewBox="0 0 968 370">
+<defs>
+  <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2C2C2C"/></marker>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .h2 { font-size: 14px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .hs { font-size: 12.5px; fill: #5E5E5E; }
+    .hd { font-size: 12.5px; fill: #5E5E5E; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .n { font-size: 13px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .t { font-size: 11.5px; fill: #5E5E5E; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .cell { font-size: 13px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .idx { font-size: 11px; fill: #878787; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .lab { font-size: 12.5px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .desc { font-size: 11.5px; font-style: italic; fill: #5E5E5E; }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#fdfdfd"/>
+<rect x="40" y="30" width="400" height="156" rx="6" fill="#FFFFFF" stroke="#878787"/>
+<rect x="40" y="30" width="400" height="30" rx="6" fill="#EFEFEF" stroke="#878787"/>
+<rect x="41" y="54" width="398" height="6" fill="#EFEFEF"/>
+<line x1="40" y1="60" x2="440" y2="60" stroke="#878787"/>
+<text x="54" y="50" class="h2">rb_iseq_constant_body</text>
+<text x="426" y="50" class="hs" text-anchor="end">excerpt</text>
+<text x="56" y="79" class="n">is_entries</text>
+<text x="160" y="79" class="t">union iseq_inline_storage_entry *</text>
+<rect x="48" y="89" width="384" height="20" rx="3" fill="#E6F1FB"/>
+<text x="56" y="103" class="n">ivc_size</text>
+<text x="424" y="103" class="n" text-anchor="end" style="fill:#185FA5">2</text>
+<text x="190" y="103" class="t">unsigned int</text>
+<rect x="48" y="113" width="384" height="20" rx="3" fill="#EEEDFE"/>
+<text x="56" y="127" class="n">icvarc_size</text>
+<text x="424" y="127" class="n" text-anchor="end" style="fill:#534AB7">1</text>
+<text x="190" y="127" class="t">unsigned int</text>
+<rect x="48" y="137" width="384" height="20" rx="3" fill="#FAEEDA"/>
+<text x="56" y="151" class="n">ise_size</text>
+<text x="424" y="151" class="n" text-anchor="end" style="fill:#854F0B">1</text>
+<text x="190" y="151" class="t">unsigned int</text>
+<rect x="48" y="161" width="384" height="20" rx="3" fill="#E1F5EE"/>
+<text x="56" y="175" class="n">ic_size</text>
+<text x="424" y="175" class="n" text-anchor="end" style="fill:#0F6E56">3</text>
+<text x="190" y="175" class="t">unsigned int</text>
+<text x="134" y="228" class="hd">is_entries[ivc_size + icvarc_size + ise_size + ic_size], 16 B each</text>
+<rect x="62" y="256" width="120" height="44" rx="4" fill="#E6F1FB" stroke="#185FA5"/>
+<text x="122" y="283" class="cell" text-anchor="middle">IVC #0</text>
+<text x="122" y="250" class="idx" text-anchor="middle">0</text>
+<rect x="186" y="256" width="120" height="44" rx="4" fill="#E6F1FB" stroke="#185FA5"/>
+<text x="246" y="283" class="cell" text-anchor="middle">IVC #1</text>
+<text x="246" y="250" class="idx" text-anchor="middle">1</text>
+<path d="M 64 310 L 64 316 L 304 316 L 304 310" fill="none" stroke="#185FA5" stroke-width="1.3"/>
+<text x="184" y="334" class="lab" text-anchor="middle" style="fill:#185FA5">ivc_size = 2</text>
+<text x="184" y="350" class="desc" text-anchor="middle">@ivar caches</text>
+<rect x="310" y="256" width="120" height="44" rx="4" fill="#EEEDFE" stroke="#534AB7"/>
+<text x="370" y="283" class="cell" text-anchor="middle">ICVARC #0</text>
+<text x="370" y="250" class="idx" text-anchor="middle">2</text>
+<path d="M 312 310 L 312 316 L 428 316 L 428 310" fill="none" stroke="#534AB7" stroke-width="1.3"/>
+<text x="370" y="334" class="lab" text-anchor="middle" style="fill:#534AB7">icvarc_size = 1</text>
+<text x="370" y="350" class="desc" text-anchor="middle">@@cvar caches</text>
+<rect x="434" y="256" width="120" height="44" rx="4" fill="#FAEEDA" stroke="#854F0B"/>
+<text x="494" y="283" class="cell" text-anchor="middle">ISE #0</text>
+<text x="494" y="250" class="idx" text-anchor="middle">3</text>
+<path d="M 436 310 L 436 316 L 552 316 L 552 310" fill="none" stroke="#854F0B" stroke-width="1.3"/>
+<text x="494" y="334" class="lab" text-anchor="middle" style="fill:#854F0B">ise_size = 1</text>
+<text x="494" y="350" class="desc" text-anchor="middle">once storage</text>
+<rect x="558" y="256" width="120" height="44" rx="4" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="618" y="283" class="cell" text-anchor="middle">IC #0</text>
+<text x="618" y="250" class="idx" text-anchor="middle">4</text>
+<rect x="682" y="256" width="120" height="44" rx="4" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="742" y="283" class="cell" text-anchor="middle">IC #1</text>
+<text x="742" y="250" class="idx" text-anchor="middle">5</text>
+<rect x="806" y="256" width="120" height="44" rx="4" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="866" y="283" class="cell" text-anchor="middle">IC #2</text>
+<text x="866" y="250" class="idx" text-anchor="middle">6</text>
+<path d="M 560 310 L 560 316 L 924 316 L 924 310" fill="none" stroke="#0F6E56" stroke-width="1.3"/>
+<text x="742" y="334" class="lab" text-anchor="middle" style="fill:#0F6E56">ic_size = 3</text>
+<text x="742" y="350" class="desc" text-anchor="middle">constant caches</text>
+<circle cx="432" cy="75" r="2.6" fill="#2C2C2C"/>
+<path d="M 432 75 L 470 75 L 470 212 L 122 212 L 122 236" fill="none" stroke="#2C2C2C" stroke-width="1.1" marker-end="url(#head)"/>
+</svg>

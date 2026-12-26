@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="452" viewBox="0 0 740 452">
+<defs>
+  <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2C2C2C"/>
+  </marker>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .hd { font-size: 13px; font-weight: 600; fill: #5E5E5E; }
+    .code { font-size: 13px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .pc, .ln { font-size: 12px; fill: #878787; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .pos { font-size: 11.5px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .ev { font-size: 11.5px; fill: #5E5E5E; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  </style>
+</defs>
+<rect width="100%" height="100%" fill="#fdfdfd"/>
+<text x="40" y="34" class="hd">source</text>
+<text x="66" y="62" class="code" xml:space="preserve">def greet(name)</text>
+<text x="54" y="62" class="ln" text-anchor="end">1</text>
+<rect x="60" y="68" width="210" height="19" rx="3" fill="#E6F1FB"/>
+<text x="66" y="82" class="code" xml:space="preserve">  msg = &quot;Hello #{name}&quot;</text>
+<text x="54" y="82" class="ln" text-anchor="end">2</text>
+<rect x="60" y="88" width="210" height="19" rx="3" fill="#E1F5EE"/>
+<text x="66" y="102" class="code" xml:space="preserve">  puts msg</text>
+<text x="54" y="102" class="ln" text-anchor="end">3</text>
+<rect x="60" y="108" width="210" height="19" rx="3" fill="#FAEEDA"/>
+<text x="66" y="122" class="code" xml:space="preserve">end</text>
+<text x="54" y="122" class="ln" text-anchor="end">4</text>
+<text x="40" y="158" class="hd">bytecode</text>
+<text x="500" y="158" class="hd">insns_info entries</text>
+<rect x="40" y="168" width="330" height="22" rx="3" fill="#E6F1FB"/>
+<text x="50" y="184" class="pc">0000</text>
+<text x="96" y="184" class="code">putobject &quot;Hello &quot;</text>
+<rect x="40" y="192" width="330" height="22" rx="3" fill="#E6F1FB"/>
+<text x="50" y="208" class="pc">0002</text>
+<text x="96" y="208" class="code">getlocal name</text>
+<rect x="40" y="216" width="330" height="22" rx="3" fill="#E6F1FB"/>
+<text x="50" y="232" class="pc">0004</text>
+<text x="96" y="232" class="code">dup</text>
+<rect x="40" y="240" width="330" height="22" rx="3" fill="#E6F1FB"/>
+<text x="50" y="256" class="pc">0005</text>
+<text x="96" y="256" class="code">objtostring</text>
+<rect x="40" y="264" width="330" height="22" rx="3" fill="#E6F1FB"/>
+<text x="50" y="280" class="pc">0007</text>
+<text x="96" y="280" class="code">anytostring</text>
+<rect x="40" y="288" width="330" height="22" rx="3" fill="#E6F1FB"/>
+<text x="50" y="304" class="pc">0008</text>
+<text x="96" y="304" class="code">concatstrings 2</text>
+<rect x="40" y="312" width="330" height="22" rx="3" fill="#E6F1FB"/>
+<text x="50" y="328" class="pc">0010</text>
+<text x="96" y="328" class="code">setlocal msg</text>
+<rect x="40" y="336" width="330" height="22" rx="3" fill="#E1F5EE"/>
+<text x="50" y="352" class="pc">0012</text>
+<text x="96" y="352" class="code">putself</text>
+<rect x="40" y="360" width="330" height="22" rx="3" fill="#E1F5EE"/>
+<text x="50" y="376" class="pc">0013</text>
+<text x="96" y="376" class="code">getlocal msg</text>
+<rect x="40" y="384" width="330" height="22" rx="3" fill="#E1F5EE"/>
+<text x="50" y="400" class="pc">0015</text>
+<text x="96" y="400" class="code">opt_send_without_block :puts</text>
+<rect x="40" y="408" width="330" height="22" rx="3" fill="#FAEEDA"/>
+<text x="50" y="424" class="pc">0017</text>
+<text x="96" y="424" class="code">leave</text>
+<path d="M 380 169 L 386 169 L 386 333 L 380 333" fill="none" stroke="#185FA5" stroke-width="1.3"/>
+<line x1="386" y1="251.0" x2="498" y2="251.0" stroke="#185FA5" stroke-width="1.2" marker-end="url(#head)"/>
+<text x="443.0" y="245.0" class="pos" text-anchor="middle" style="fill:#185FA5">pc 0</text>
+<rect x="500" y="232.0" width="200" height="38" rx="5" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+<text x="512" y="248.0" class="code">line 2</text>
+<text x="512" y="264.0" class="ev">LINE, CALL</text>
+<path d="M 380 337 L 386 337 L 386 405 L 380 405" fill="none" stroke="#0F6E56" stroke-width="1.3"/>
+<line x1="386" y1="371.0" x2="498" y2="371.0" stroke="#0F6E56" stroke-width="1.2" marker-end="url(#head)"/>
+<text x="443.0" y="365.0" class="pos" text-anchor="middle" style="fill:#0F6E56">pc 12</text>
+<rect x="500" y="352.0" width="200" height="38" rx="5" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+<text x="512" y="368.0" class="code">line 3</text>
+<text x="512" y="384.0" class="ev">LINE</text>
+<path d="M 380 409 L 386 409 L 386 429 L 380 429" fill="none" stroke="#854F0B" stroke-width="1.3"/>
+<line x1="386" y1="419.0" x2="498" y2="419.0" stroke="#854F0B" stroke-width="1.2" marker-end="url(#head)"/>
+<text x="443.0" y="413.0" class="pos" text-anchor="middle" style="fill:#854F0B">pc 17</text>
+<rect x="500" y="400.0" width="200" height="38" rx="5" fill="#FAEEDA" stroke="#854F0B" stroke-width="1"/>
+<text x="512" y="416.0" class="code">line 4</text>
+<text x="512" y="432.0" class="ev">RETURN</text>
+</svg>
