@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><!-- Begin Jekyll SEO tag v2.8.0 -->
+<title>Shrinking Ruby Memory Part 3: Line Numbers | byroot’s blog</title>
+<meta name="generator" content="Jekyll v4.3.4" />
+<meta property="og:title" content="Shrinking Ruby Memory Part 3: Line Numbers" />
+<meta property="og:locale" content="en_US" />
+<meta name="description" content="In the previous post I covered how I reduced the size of the main Instruction Sequence (ISeq) structure: rb_iseq_constant_body. But as I mentioned, this is just the “parent” struct. A lot of data is stored in side buffers. Now that the body struct was noticeably smaller, thinning it further wasn’t necessarily what would give me the biggest bang for my buck, hence I started looking at these child buffers." />
+<meta property="og:description" content="In the previous post I covered how I reduced the size of the main Instruction Sequence (ISeq) structure: rb_iseq_constant_body. But as I mentioned, this is just the “parent” struct. A lot of data is stored in side buffers. Now that the body struct was noticeably smaller, thinning it further wasn’t necessarily what would give me the biggest bang for my buck, hence I started looking at these child buffers." />
+<link rel="canonical" href="https://byroot.github.io/ruby/performance/2026/12/30/shrinking-memory-line-numbers.html" />
+<meta property="og:url" content="https://byroot.github.io/ruby/performance/2026/12/30/shrinking-memory-line-numbers.html" />
+<meta property="og:site_name" content="byroot’s blog" />
+<meta property="og:type" content="article" />
+<meta property="article:published_time" content="2026-12-30T10:00:00+00:00" />
+<meta name="twitter:card" content="summary" />
+<meta property="twitter:title" content="Shrinking Ruby Memory Part 3: Line Numbers" />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","dateModified":"2026-12-30T10:00:00+00:00","datePublished":"2026-12-30T10:00:00+00:00","description":"In the previous post I covered how I reduced the size of the main Instruction Sequence (ISeq) structure: rb_iseq_constant_body. But as I mentioned, this is just the “parent” struct. A lot of data is stored in side buffers. Now that the body struct was noticeably smaller, thinning it further wasn’t necessarily what would give me the biggest bang for my buck, hence I started looking at these child buffers.","headline":"Shrinking Ruby Memory Part 3: Line Numbers","mainEntityOfPage":{"@type":"WebPage","@id":"https://byroot.github.io/ruby/performance/2026/12/30/shrinking-memory-line-numbers.html"},"url":"https://byroot.github.io/ruby/performance/2026/12/30/shrinking-memory-line-numbers.html"}</script>
+<!-- End Jekyll SEO tag -->
+<link rel="stylesheet" href="/assets/main.css">
+  <link rel="shortcut icon" type="image/png" href="/favicon.png"><link type="application/atom+xml" rel="alternate" href="https://byroot.github.io/feed.xml" title="byroot&apos;s blog" /></head>
+<body><header class="site-header" role="banner">
+
+  <div class="wrapper"><a class="site-title" rel="author" href="/">byroot&#39;s blog</a><nav class="site-nav">
+        <input type="checkbox" id="nav-trigger" class="nav-trigger" />
+        <label for="nav-trigger">
+          <span class="menu-icon">
+            <svg viewBox="0 0 18 15" width="18px" height="15px">
+              <path d="M18,1.484c0,0.82-0.665,1.484-1.484,1.484H1.484C0.665,2.969,0,2.304,0,1.484l0,0C0,0.665,0.665,0,1.484,0 h15.032C17.335,0,18,0.665,18,1.484L18,1.484z M18,7.516C18,8.335,17.335,9,16.516,9H1.484C0.665,9,0,8.335,0,7.516l0,0 c0-0.82,0.665-1.484,1.484-1.484h15.032C17.335,6.031,18,6.696,18,7.516L18,7.516z M18,13.516C18,14.335,17.335,15,16.516,15H1.484 C0.665,15,0,14.335,0,13.516l0,0c0-0.82,0.665-1.483,1.484-1.483h15.032C17.335,12.031,18,12.695,18,13.516L18,13.516z"/>
+            </svg>
+          </span>
+        </label>
+
+        <div class="trigger"><a class="page-link" href="/about/">About</a></div>
+      </nav></div>
+</header>
+<main class="page-content" aria-label="Content">
+      <div class="wrapper">
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+
+  <header class="post-header">
+    <h1 class="post-title p-name" itemprop="name headline">Shrinking Ruby Memory Part 3: Line Numbers</h1>
+    <p class="post-meta">
+      <time class="dt-published" datetime="2026-12-30T10:00:00+00:00" itemprop="datePublished">Dec 30, 2026
+      </time></p>
+  </header>
+
+  <div class="post-content e-content" itemprop="articleBody">
+    <p><a href="/ruby/performance/2026/12/26/shrinking-memory-iseq-constant-body.html">In the previous post</a> I covered how I reduced the size
+of the main Instruction Sequence (ISeq) structure: <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code>.
+But as I mentioned, this is just the “parent” struct. A lot of data is stored in side buffers. Now that the body struct
+was noticeably smaller, thinning it further wasn’t necessarily what would give me the biggest bang for my buck, hence I started
+looking at these child buffers.</p>
+
+<p><img src="/assets/articles/iseq-memory/iseq-memory-by-buffer.svg" alt="" /></p>
+
+<h2 id="word-size-bytecode">Word Size Bytecode</h2>
+
+<p>Seeing <code class="language-plaintext highlighter-rouge">iseq_encoded</code> at the top of the chart wasn’t too much of a surprise, given how it is laid out.
+The Ruby Virtual Machine (also known as YARV) uses word-aligned, variable-length bytecode.
+This means every instruction (opcode) and every operand (instruction argument) is the size of a machine word, which on modern computers means 64 bits (or 8 bytes).</p>
+
+<p>Given how many instructions even a simple piece of code can generate, that can add up quickly.
+For instance, a script as simple as <code class="language-plaintext highlighter-rouge">["a", "b", "c"].join</code>:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="o">&gt;&gt;</span> <span class="nb">puts</span> <span class="no">RubyVM</span><span class="o">::</span><span class="no">InstructionSequence</span><span class="p">.</span><span class="nf">compile</span><span class="p">(</span><span class="s1">'["a", "b", "c"].join'</span><span class="p">).</span><span class="nf">disasm</span>
+<span class="o">==</span> <span class="ss">disasm: </span><span class="c1">#&lt;ISeq:&lt;compiled&gt;@&lt;compiled&gt;:1 (1,0)-(1,20)&gt;</span>
+<span class="mo">0000</span> <span class="n">dupchilledstring</span>                       <span class="s2">"a"</span>                       <span class="p">(</span>   <span class="mi">1</span><span class="p">)[</span><span class="no">Li</span><span class="p">]</span>
+<span class="mo">0002</span> <span class="n">dupchilledstring</span>                       <span class="s2">"b"</span>
+<span class="mo">0004</span> <span class="n">dupchilledstring</span>                       <span class="s2">"c"</span>
+<span class="mo">0006</span> <span class="n">newarray</span>                               <span class="mi">3</span>
+<span class="mo">000</span><span class="mi">8</span> <span class="n">opt_send_without_block</span>                 <span class="o">&lt;</span><span class="n">calldata!mid</span><span class="ss">:join</span><span class="p">,</span> <span class="n">argc</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span> <span class="no">ARGS_SIMPLE</span><span class="o">&gt;</span>
+<span class="mo">0010</span> <span class="n">leave</span>
+</code></pre></div></div>
+
+<p>The numbers shown on the left are the instruction offsets.
+In this case, the <code class="language-plaintext highlighter-rouge">leave</code> instruction is at offset 10.
+Each YARV instruction takes a defined number of operands. As of today, the largest opcodes take 3 operands,
+but that’s just the state of things. We could very well introduce larger ones in the future.</p>
+
+<p>Since the <code class="language-plaintext highlighter-rouge">leave</code> instruction doesn’t take any arguments, we can deduce that for this ISeq, the <code class="language-plaintext highlighter-rouge">iseq_encoded</code> buffer is 88 bytes (or actually 96 if we account for the jemalloc slack).</p>
+
+<p>That’s the downside of YARV’s current bytecode encoding. It’s quite memory hungry, especially now that almost every CPU has 64-bit words,
+which I believe wasn’t so common when YARV was designed.</p>
+
+<p>As an aside, you can often hear rants about how modern software hogs memory, and that “back in my day” it used to be much more nimble.
+And while it’s true that the hardware constraints of the time likely resulted in more optimization work being performed,
+what many people don’t necessarily realize is that these old programs would probably use way more memory if they were recompiled to run on 64-bit
+CPUs instead of the 32- or even 16-bit architectures they originally ran on.</p>
+
+<p>Think about it, every pointer that used to be 2 or 4 bytes is now 8 bytes, and the same applies to many other types such as <code class="language-plaintext highlighter-rouge">long</code>, <code class="language-plaintext highlighter-rouge">size_t</code> etc.
+So modern software has to use noticeably more complex designs to store the same data as efficiently as before.
+But anyways.</p>
+
+<p>One upside of having word-sized operands is that the bytecode can directly contain object references, like you can see
+with the <code class="language-plaintext highlighter-rouge">dupchilledstring</code> instructions: their operand is the address of a Ruby string in memory.
+If the operand size were smaller, it would have to be an offset into a side array.
+Having it inline like this results in better data locality. The Virtual Machine doesn’t have to look things up in tables elsewhere, which can be slow.</p>
+
+<p>Another upside is that instead of storing the actual opcode, the Ruby VM directly stores the pointer to where the opcode handler is located.
+Instead of having to go through a jump table or a <code class="language-plaintext highlighter-rouge">switch/case</code> to dispatch every instruction, the VM directly jumps to the handler (with a <code class="language-plaintext highlighter-rouge">goto</code>).
+That’s what is called <a href="https://en.wikipedia.org/wiki/Threaded_code#Direct_threading">Direct Threading</a>, and it makes the VM noticeably faster.</p>
+
+<p>As always, it’s all tradeoffs.
+Other popular virtual machines use different encodings.</p>
+
+<p>For instance, CPython uses a fixed-length<sup id="fnref:1"><a href="#fn:1" class="footnote" rel="footnote" role="doc-noteref">1</a></sup>, 16-bit encoding, with 8 bits used to encode the opcode, and the other 8 bits to be used as the operand.
+One instruction uses much less memory, but it is also much more limited in what it can do, so the compiler generates way more of them.</p>
+
+<p>It’s somewhat similar to the difference between CISC (many specialized instructions) and RISC (few simple instructions) processor architectures.</p>
+
+<p>Another example is HotSpot (the reference Java VM), which is variable-length like YARV, but uses 1-byte opcodes, with operands of 1 to 4 bytes.</p>
+
+<p>All this to say, I briefly considered working on a more compact YARV bytecode, but that wasn’t a reasonable endeavor this close to the final release,
+as it’s a major decision with many ramifications and many different solutions all with their pros and cons.</p>
+
+<p>I do have a few ideas of what we could do though, and that’s something I’d like to chat about with other committers and work on in 2027 if I can find the time for it.
+I have a day job after all 😂.</p>
+
+<p>Because of that, I decided to leave <code class="language-plaintext highlighter-rouge">iseq_encoded</code> alone.
+Well, almost.</p>
+
+<h2 id="insn-info">Insn Info</h2>
+
+<p>The next big contributor to ISeq memory was <code class="language-plaintext highlighter-rouge">iseq_insn_info</code>.
+I briefly talked about that structure in the previous post, but to go into a little bit more detail, its purpose is to encode
+3 distinct pieces of information for every instruction in <code class="language-plaintext highlighter-rouge">iseq_encoded</code>:</p>
+
+<ul>
+  <li>Which line number the instruction maps to (in the source code).</li>
+  <li>Which AST node the instruction maps to.</li>
+  <li>Which tracepoint events the instruction should trigger.</li>
+</ul>
+
+<p>For the line number, this is used when building an exception backtrace.
+Ruby checks which instruction the VM is currently executing (the <code class="language-plaintext highlighter-rouge">pc</code> or program counter), and then looks up the associated line number in <code class="language-plaintext highlighter-rouge">iseq_insn_info</code>.</p>
+
+<p>AST nodes are similar. They’re only used when inspecting a backtrace location, which only a few debugging tools such as <code class="language-plaintext highlighter-rouge">error_highlight</code> do, so it’s not considered a hot path.</p>
+
+<p>Finally, tracepoint events are accessed quite a bit more frequently. When tracing is enabled,
+the VM has to check each instruction to know if it should emit a tracepoint event.</p>
+
+<p>For instance, in the disassembly I posted above, you can notice the <code class="language-plaintext highlighter-rouge">(   1)[Li]</code> marker, which signifies that this instruction should emit a <code class="language-plaintext highlighter-rouge">:line</code> event for line 1.</p>
+
+<p>So conceptually, <code class="language-plaintext highlighter-rouge">iseq_insn_info</code> is just three arrays, one for each data type, each as large as there are instructions.</p>
+
+<p>Of course that’s not actually how it is encoded. That would be too wasteful.
+A single line of code can result in dozens of instructions, so instead each instruction reuses the previous instruction’s line number and events, unless they’re different.
+To look up where a given instruction stores its info, there’s a <a href="https://en.wikipedia.org/wiki/Succinct_data_structure">succinct bitvector</a> (stored in <code class="language-plaintext highlighter-rouge">succ_index_table</code>).</p>
+
+<p>Even before I got to <code class="language-plaintext highlighter-rouge">iseq_insn_info</code>,
+<a href="https://railsatscale.com/2026-12-19-ruby-4-1-is-the-most-memory-efficient-version-of-ruby/#instruction-info">Peter Zhu had already optimized its footprint by changing its layout a bit, and also by storing node ids as deltas</a>.
+If you haven’t read his blog post, I encourage you to, as I’m not going to re-explain it all here. That would be redundant.</p>
+
+<p>At that point, <code class="language-plaintext highlighter-rouge">iseq_insn_info</code> structs looked like this:</p>
+
+<p><img src="/assets/articles/iseq-memory/insn-info-buffer.svg" alt="" /></p>
+
+<h2 id="event-flags">Event Flags</h2>
+
+<p>The first thing that jumped out at me when looking at that struct was that <code class="language-plaintext highlighter-rouge">rb_event_flag_t</code> being 4 bytes seemed like a lot.
+After a quick investigation, I found that while there are indeed 25 distinct event flags,
+only 12 of them can possibly appear in <code class="language-plaintext highlighter-rouge">iseq_insn_info</code>. The other ones are either emitted from outside the bytecode (raise, threads, fibers, eval) or internal events for instrumenting the GC or the thread scheduler.
+Hence by <a href="https://github.com/ruby/ruby/pull/20342">just reordering these flags</a>, <code class="language-plaintext highlighter-rouge">iseq_insn_info.events</code> could trivially be reduced to just 2 bytes.</p>
+
+<p>In theory, since some flags are mutually exclusive, it would have been possible to make a bigger change to encode the flags in just one byte,
+but I preferred not to complexify the code unless I was sure it was needed.</p>
+
+<p>By itself this change didn’t save any memory, as the two bytes did turn into padding, so now I had to look at the <code class="language-plaintext highlighter-rouge">line_no</code> field.</p>
+
+<h2 id="line-deltas">Line Deltas</h2>
+
+<p>My first reaction was that a 4-byte <code class="language-plaintext highlighter-rouge">int</code> for line numbers seemed excessive.
+Of course <a href="https://bugs.ruby-lang.org/issues/20488">Ruby is specified to be able to support very large source files</a>,
+but a single ISeq spanning millions of lines isn’t something we’d normally expect, so we could at least optimistically optimize for a more reasonable number.</p>
+
+<p>Also, the ISeq already records its start line in <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body.location.first_lineno</code>, the same value you can query from Ruby via the <code class="language-plaintext highlighter-rouge">source_location</code> method.
+If instead of storing absolute line numbers, we only stored the delta from <code class="language-plaintext highlighter-rouge">location.first_lineno</code>,
+surely in the overwhelming majority of cases, we’d fit in just one or perhaps two bytes.</p>
+
+<p>If <code class="language-plaintext highlighter-rouge">line_no</code> and <code class="language-plaintext highlighter-rouge">events</code> could fit in 2 bytes each, then it would translate into real memory savings,
+but before building anything, I checked how many ISeqs in the Intercom corpus would not qualify:</p>
+
+<p><img src="/assets/articles/iseq-memory/line-delta-distribution.svg" alt="" /></p>
+
+<p>Seeing 6 ISeqs not fitting in 2 bytes didn’t surprise me too much. I expected it from large gems using code generators <a href="https://github.com/aws/aws-sdk-ruby/blob/111757d79ea8e9ca23590c54074de12ce74c7a10/gems/aws-sdk-ec2/lib/aws-sdk-ec2/types.rb">like the <code class="language-plaintext highlighter-rouge">aws-sdk</code> gems</a>.
+But it really isn’t a big deal, because these are fairly rare, and also because they’re all “script” or “class body” ISeqs, meaning they are executed once and then garbage collected<sup id="fnref:2"><a href="#fn:2" class="footnote" rel="footnote" role="doc-noteref">2</a></sup>.</p>
+
+<h2 id="negative-deltas">Negative Deltas</h2>
+
+<p>What I definitely didn’t expect was that some ISeqs had negative line deltas.
+Surely <code class="language-plaintext highlighter-rouge">first_lineno</code> had to be the first line of an ISeq.</p>
+
+<p>Ultimately that wasn’t a massive problem, but the mere possibility of it meant that I had to either store these deltas as signed numbers,
+hence losing almost half of the field capacity to handle edge cases, or deoptimize when encountering negative deltas.</p>
+
+<p>After investigating these cases, most appeared to be pretty obvious compiler bugs, so <a href="https://github.com/ruby/ruby/pull/20411">I directly fixed them</a>.
+However, there was one case that had <a href="https://github.com/ruby/ruby/commit/5cda4e90714fedc78abb0426c2ab932bf113fb2d">an associated test introduced by Nobu in 2013</a>:</p>
+
+<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">block</span> <span class="o">=</span> <span class="o">-&gt;</span><span class="p">(</span>
+  <span class="n">a</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+  <span class="n">b</span> <span class="o">=</span> <span class="s2">"2"</span> <span class="o">+</span> <span class="mi">3</span>
+<span class="p">)</span> <span class="k">do</span> <span class="c1"># line 4 is here</span>
+  <span class="ss">:noop</span>
+<span class="k">end</span>
+<span class="nb">p</span> <span class="n">block</span><span class="p">.</span><span class="nf">source_location</span><span class="p">.</span><span class="nf">last</span> <span class="c1"># =&gt; 4</span>
+<span class="n">block</span><span class="p">.</span><span class="nf">call</span> <span class="c1"># TypeError lambda.rb:3</span>
+</code></pre></div></div>
+
+<p>My personal opinion was that it was pretty clearly a bug, but it had been deliberately implemented that way and covered by a test.
+I wasn’t sure whether I could change it.</p>
+
+<p>When this happens, the procedure is to <a href="https://bugs.ruby-lang.org/issues/22709">open a bug report and to get Matz’s opinion</a>, which can take time.
+In that case there was a developer meeting scheduled for the following week, a bit too long given the timeline<sup id="fnref:3"><a href="#fn:3" class="footnote" rel="footnote" role="doc-noteref">3</a></sup>.</p>
+
+<p>This issue was a bit annoying, but not a total deal breaker. Whatever optimization I’d make would need to be able to fall back to supporting the whole <code class="language-plaintext highlighter-rouge">int</code> range anyway,
+so I continued to pursue this without waiting for Matz’s call.</p>
+
+<h2 id="smuggling-data-in-opcodes">Smuggling Data in Opcodes</h2>
+
+<p>At first I was planning to just have two versions of <code class="language-plaintext highlighter-rouge">iseq_insn_info</code>, one for the common case using smaller line deltas, and when not possible, just deoptimize to the pre-existing layout.
+That would have meant a significant amount of extra complexity in the code, a few more conditionals here and there, but given this information is mostly only queried from cold paths
+such as when building a backtrace, it would have been acceptable.</p>
+
+<p>But having previously explored the idea of making the bytecode encoding more compact, it got me thinking.
+If every instruction has a <code class="language-plaintext highlighter-rouge">line_no</code> and an <code class="language-plaintext highlighter-rouge">events</code>, why not store that directly in the instruction itself?</p>
+
+<p>As I mentioned, I wasn’t willing to consider a new bytecode encoding so late in Ruby 4.1’s release cycle.
+However, making use of the wasted space in the current bytecode was much less of a concern to me.</p>
+
+<p>As of today, there are only 113 distinct instructions supported by the virtual machine (or ~260 if we count the tracing and ZJIT profiling variants), so in theory they could easily be encoded in one or two bytes,
+leaving way more than enough space to also store the associated <code class="language-plaintext highlighter-rouge">events</code> and <code class="language-plaintext highlighter-rouge">line_no</code>.
+But of course, as I explained before, what’s stored in the bytecode isn’t the actual instruction number, but the address of its handler in memory,
+so there isn’t much free space.</p>
+
+<p>Luckily, all the instruction handlers are located in a single C function, so they’re not that far apart in memory.
+Just like for line numbers, if instead of storing the absolute value, you only store the delta compared to a reference point,
+in this case the start of the <code class="language-plaintext highlighter-rouge">vm_exec_core()</code> function, then an 8-byte address can be turned into a mere 2-byte offset.</p>
+
+<p>It was almost just a one-line change, from:</p>
+
+<div class="language-c highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">goto</span> <span class="o">*</span><span class="nf">GET_CURRENT_INSN</span><span class="p">();</span>
+</code></pre></div></div>
+
+<p>To:</p>
+
+<div class="language-c highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">goto</span> <span class="o">*</span><span class="p">(</span><span class="n">BASE_LABEL</span> <span class="o">+</span> <span class="n">GET_CURRENT_INSN</span><span class="p">());</span>
+</code></pre></div></div>
+
+<p>Pretty trivial.</p>
+
+<p>Just to play it safe, <a href="https://github.com/ruby/ruby/commit/c488cca8426536e57de3d51d19d54a8bba46c8be">I kept 4 full bytes for it</a>, as I was worried that maybe with debug builds or some specific compiler options, 2 bytes might not be quite enough,
+so it wasn’t worth being too greedy given the other 4 bytes were more than enough to store what I wanted to store.</p>
+
+<p>The other worry, of course, whenever touching a core part of the virtual machine like this, was that it might impact performance.
+In this case, I ran the <code class="language-plaintext highlighter-rouge">ruby-bench</code> benchmark suite and couldn’t measure any difference.
+That one addition really isn’t much overhead for a modern processor.</p>
+
+<p>Now that I had 4 bytes of free space in every instruction, it was pretty trivial to just smuggle data in it:</p>
+
+<p><img src="/assets/articles/iseq-memory/opcode-word.svg" alt="" /></p>
+
+<p>In the end, instead of only halving the cost of storing instruction line numbers and events, I managed to essentially eliminate it,
+including the memory used for the succinct bitvector, and also improved data locality for the VM loop when tracing is enabled.
+On the ~510k ISeqs alive after Intercom boots, this change translated into a 58MiB reduction, about 13% of the total ISeq memory.</p>
+
+<p>For the rare cases where this optimization can’t be performed, I added a single-bit boolean in <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> to mark ISeqs that are still using the old format.</p>
+
+<p>The one downside, though, is that if we do implement a more efficient encoding for the YARV bytecode next year, we’ll probably have to roll that change back.
+In the meantime, it’s a nice win.</p>
+
+<h2 id="packing-node-ids">Packing Node Ids</h2>
+
+<p>At that point, for the overwhelming majority of ISeqs, <code class="language-plaintext highlighter-rouge">insns_info</code> was now only holding the node ids, prefixed with an 8-byte length, so I started wondering what the size distribution was like.
+Once again I asked my clanker:</p>
+
+<p><img src="/assets/articles/iseq-memory/node-ids-size-distribution.svg" alt="" /></p>
+
+<p>Since in so many cases the buffer was 8 bytes or less, allocating an external buffer just for that seemed wasteful, given we already pay 8 bytes for the pointer to the buffer.
+So I used the usual trick of storing the data in the pointer itself when small enough, and for the <code class="language-plaintext highlighter-rouge">node_ids_size</code>, I made it into a 4-bit integer in <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code>:</p>
+
+<p><img src="/assets/articles/iseq-memory/body-20524-diff.svg" alt="" /></p>
+
+<p>This change saved another ~6MiB.</p>
+
+<h2 id="to-be-continued">To Be Continued</h2>
+
+<p>Altogether, these changes reduced <code class="language-plaintext highlighter-rouge">iseq_insn_info</code> memory by 85%, or roughly 14% of overall ISeq memory.
+For Intercom that meant a net ~64MiB reduction.
+Not too shabby for simple struct packing changes that didn’t use fancy data structures or anything particularly complex.
+Instead, most of the work was data analysis and comparing that data with my expectation of what Ruby code actually looks like.</p>
+
+<p>At that point, since I was still unwilling to make substantial changes to <code class="language-plaintext highlighter-rouge">iseq_encoded</code>, <code class="language-plaintext highlighter-rouge">rb_iseq_constant_body</code> was back to being the target of choice:</p>
+
+<p><img src="/assets/articles/iseq-memory/iseq-memory-by-buffer-after.svg" alt="" /></p>
+
+<p>But that’s a story for the next part.</p>
+<div class="footnotes" role="doc-endnotes">
+  <ol>
+    <li id="fn:1">
+      <p>To be very pedantic, it can also be considered variable-length in a way, given it has an <code class="language-plaintext highlighter-rouge">EXTENDED_ARG</code> opcode for when a 1-byte operand would overflow. <a href="#fnref:1" class="reversefootnote" role="doc-backlink">&#8617;</a></p>
+    </li>
+    <li id="fn:2">
+      <p>Well, except in some cases, but that will be the topic of a future post. <a href="#fnref:2" class="reversefootnote" role="doc-backlink">&#8617;</a></p>
+    </li>
+    <li id="fn:3">
+      <p>Ultimately, Matz agreed it was a bug, so I fixed it, and as far as I know, it’s no longer possible for an opcode to have a negative line delta. <a href="#fnref:3" class="reversefootnote" role="doc-backlink">&#8617;</a></p>
+    </li>
+  </ol>
+</div>
+
+  </div>
+
+
+  <script src="https://utteranc.es/client.js" repo="byroot/byroot.github.io" issue-term="Shrinking Ruby Memory Part 3: Line Numbers" theme="github-light" crossorigin="anonymous" async></script>
+
+  <a class="u-url" href="/ruby/performance/2026/12/30/shrinking-memory-line-numbers.html" hidden></a>
+</article>
+
+      </div>
+    </main><footer class="site-footer h-card">
+  <data class="u-url" href="/"></data>
+
+  <div class="wrapper">
+
+    <h2 class="footer-heading">byroot&#39;s blog</h2>
+
+    <div class="footer-col-wrapper">
+      <div class="footer-col footer-col-1">
+        <ul class="contact-list">
+          <li class="p-name">byroot&#39;s blog</li></ul>
+      </div>
+
+      <div class="footer-col footer-col-2"><ul class="social-media-list"><li><a href="https://github.com/byroot"><svg class="svg-icon"><use xlink:href="/assets/minima-social-icons.svg#github"></use></svg> <span class="username">byroot</span></a></li><li><a href="https://bsky.app/profile/byroot.bsky.social"><svg class="svg-icon"><use xlink:href="/assets/minima-social-icons.svg#bluesky"></use></svg> <span class="username">byroot</span></a></li><li><a href="https://www.twitter.com/_byroot"><svg class="svg-icon"><use xlink:href="/assets/minima-social-icons.svg#twitter"></use></svg> <span class="username">_byroot</span></a></li></ul>
+</div>
+
+      <div class="footer-col footer-col-3">
+        <p>Various ramblings.</p>
+      </div>
+    </div>
+
+  </div>
+
+</footer>
+</body>
+
+</html>

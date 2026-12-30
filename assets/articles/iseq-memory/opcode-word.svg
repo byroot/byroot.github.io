@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="266" viewBox="0 0 900 266">
+<defs>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .lbl { font-size: 14px; font-weight: 600; }
+    .f { font-size: 13px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .t { font-size: 11.5px; fill: #5E5E5E; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .bit { font-size: 11px; fill: #878787; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .ttl { font-size: 15px; font-weight: 600; }
+  </style>
+</defs>
+
+<rect width="100%" height="100%" fill="#fdfdfd"/>
+<text x="150" y="26" class="ttl">One iseq_encoded opcode slot (64 bits)</text>
+<text x="132" y="90" class="lbl" text-anchor="end">before</text>
+<rect x="150" y="62" width="656" height="46" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.2"/>
+<line x1="232" y1="62" x2="232" y2="69" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="232" y1="101" x2="232" y2="108" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="314" y1="62" x2="314" y2="69" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="314" y1="101" x2="314" y2="108" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="396" y1="62" x2="396" y2="69" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="396" y1="101" x2="396" y2="108" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="478" y1="62" x2="478" y2="69" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="478" y1="101" x2="478" y2="108" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="560" y1="62" x2="560" y2="69" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="560" y1="101" x2="560" y2="108" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="642" y1="62" x2="642" y2="69" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="642" y1="101" x2="642" y2="108" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="724" y1="62" x2="724" y2="69" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="724" y1="101" x2="724" y2="108" stroke="#185FA5" stroke-width="0.8"/>
+<text x="478" y="82" class="f" text-anchor="middle" style="fill:#185FA5">handler address</text>
+<text x="478" y="99" class="t" text-anchor="middle">void *</text>
+<text x="153" y="123" class="bit">63</text>
+<text x="803" y="123" class="bit" text-anchor="end">0</text>
+<text x="132" y="198" class="lbl" text-anchor="end">after</text>
+<rect x="150" y="170" width="164" height="46" rx="4" fill="#FAEEDA" stroke="#854F0B" stroke-width="1.2"/>
+<line x1="232" y1="170" x2="232" y2="177" stroke="#854F0B" stroke-width="0.8"/>
+<line x1="232" y1="209" x2="232" y2="216" stroke="#854F0B" stroke-width="0.8"/>
+<text x="232" y="190" class="f" text-anchor="middle" style="fill:#854F0B">line delta</text>
+<text x="232" y="207" class="t" text-anchor="middle">int16_t</text>
+<text x="153" y="231" class="bit">63</text>
+<text x="311" y="231" class="bit" text-anchor="end">48</text>
+<rect x="314" y="170" width="164" height="46" rx="4" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.2"/>
+<line x1="396" y1="170" x2="396" y2="177" stroke="#0F6E56" stroke-width="0.8"/>
+<line x1="396" y1="209" x2="396" y2="216" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="396" y="190" class="f" text-anchor="middle" style="fill:#0F6E56">events</text>
+<text x="396" y="207" class="t" text-anchor="middle">uint16_t</text>
+<text x="317" y="231" class="bit">47</text>
+<text x="475" y="231" class="bit" text-anchor="end">32</text>
+<rect x="478" y="170" width="328" height="46" rx="4" fill="#E6F1FB" stroke="#185FA5" stroke-width="1.2"/>
+<line x1="560" y1="170" x2="560" y2="177" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="560" y1="209" x2="560" y2="216" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="642" y1="170" x2="642" y2="177" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="642" y1="209" x2="642" y2="216" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="724" y1="170" x2="724" y2="177" stroke="#185FA5" stroke-width="0.8"/>
+<line x1="724" y1="209" x2="724" y2="216" stroke="#185FA5" stroke-width="0.8"/>
+<text x="642" y="190" class="f" text-anchor="middle" style="fill:#185FA5">handler offset from base label</text>
+<text x="642" y="207" class="t" text-anchor="middle">uint32_t</text>
+<text x="481" y="231" class="bit">31</text>
+<text x="803" y="231" class="bit" text-anchor="end">0</text>
+</svg>
