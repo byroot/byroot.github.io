@@ -258,3 +258,5 @@ But of course I didn't stop there. In Ruby 4.1.0, the `rb_iseq_constant_body` st
 ![](/assets/articles/iseq-memory/body-size-4.0-to-4.1.svg)
 
 But that's a story for another time. I need to start packing for a trip, so part 3 might take a few days.
+
+Edit: [Part 3 is now available](/ruby/performance/2026/12/30/shrinking-memory-line-numbers.html).

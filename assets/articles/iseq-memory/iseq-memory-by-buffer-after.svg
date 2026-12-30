@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="400" viewBox="0 0 820 400">
+<defs>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .lg { font-size: 13.5px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .num { font-size: 13px; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; fill: #5E5E5E; }
+    .pct { font-size: 13px; font-weight: 600; fill: #FFFFFF; }
+    .ttl { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 12.5px; fill: #5E5E5E; }
+  </style>
+</defs>
+
+<rect width="100%" height="100%" fill="#fdfdfd"/>
+<path d="M200,205 L200.0,45.0 A160,160 0 0 1 295.84,333.12 Z" fill="#185FA5" stroke="#fdfdfd" stroke-width="2"/>
+<text x="297.2" y="177.7" class="pct" text-anchor="middle" style="fill:#FFFFFF">40%</text>
+<path d="M200,205 L295.84,333.12 A160,160 0 0 1 41.03,223.16 Z" fill="#D9822B" stroke="#fdfdfd" stroke-width="2"/>
+<text x="159.4" y="304.0" class="pct" text-anchor="middle" style="fill:#FFFFFF">33%</text>
+<path d="M200,205 L41.03,223.16 A160,160 0 0 1 40.49,192.46 Z" fill="#0F6E56" stroke="#fdfdfd" stroke-width="2"/>
+<path d="M200,205 L40.49,192.46 A160,160 0 0 1 85.82,92.92 Z" fill="#8DB4DD" stroke="#fdfdfd" stroke-width="2"/>
+<text x="106.8" y="167.6" class="pct" text-anchor="middle" style="fill:#2C2C2C">11%</text>
+<path d="M200,205 L85.82,92.92 A160,160 0 0 1 118.8,67.14 Z" fill="#854F0B" stroke="#fdfdfd" stroke-width="2"/>
+<path d="M200,205 L118.8,67.14 A160,160 0 0 1 144.1,55.08 Z" fill="#E8B57A" stroke="#fdfdfd" stroke-width="2"/>
+<path d="M200,205 L144.1,55.08 A160,160 0 0 1 166.22,48.61 Z" fill="#7FB9A6" stroke="#fdfdfd" stroke-width="2"/>
+<path d="M200,205 L166.22,48.61 A160,160 0 0 1 200.0,45.0 Z" fill="#BDBDBD" stroke="#fdfdfd" stroke-width="2"/>
+<text x="420" y="40" class="ttl">ISeq memory by buffer</text>
+<text x="420" y="58" class="sub">~510k live ISeqs, 374.0 MiB (jemalloc size classes)</text>
+<rect x="420" y="76" width="16" height="16" rx="2" fill="#185FA5"/>
+<text x="446" y="89" class="lg">iseq_encoded</text>
+<text x="790" y="89" class="num" text-anchor="end">148.8 MiB  39.8%</text>
+<rect x="420" y="112" width="16" height="16" rx="2" fill="#D9822B"/>
+<text x="446" y="125" class="lg">rb_iseq_constant_body</text>
+<text x="790" y="125" class="num" text-anchor="end">124.9 MiB  33.4%</text>
+<rect x="420" y="148" width="16" height="16" rx="2" fill="#0F6E56"/>
+<text x="446" y="161" class="lg">iseq_insn_info</text>
+<text x="790" y="161" class="num" text-anchor="end">11.4 MiB   3.1%</text>
+<rect x="420" y="184" width="16" height="16" rx="2" fill="#8DB4DD"/>
+<text x="446" y="197" class="lg">call_data</text>
+<text x="790" y="197" class="num" text-anchor="end">41.5 MiB  11.1%</text>
+<rect x="420" y="220" width="16" height="16" rx="2" fill="#854F0B"/>
+<text x="446" y="233" class="lg">rb_iseq_t (GC slot)</text>
+<text x="790" y="233" class="num" text-anchor="end">15.6 MiB   4.2%</text>
+<rect x="420" y="256" width="16" height="16" rx="2" fill="#E8B57A"/>
+<text x="446" y="269" class="lg">is_entries</text>
+<text x="790" y="269" class="num" text-anchor="end">10.4 MiB   2.8%</text>
+<rect x="420" y="292" width="16" height="16" rx="2" fill="#7FB9A6"/>
+<text x="446" y="305" class="lg">outer_variables</text>
+<text x="790" y="305" class="num" text-anchor="end">8.6 MiB   2.3%</text>
+<rect x="420" y="328" width="16" height="16" rx="2" fill="#BDBDBD"/>
+<text x="446" y="341" class="lg">other</text>
+<text x="790" y="341" class="num" text-anchor="end">12.7 MiB   3.4%</text>
+</svg>

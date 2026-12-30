@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="445" viewBox="0 0 900 445">
+<defs>
+  <style>
+    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #2C2C2C; }
+    .ax { font-size: 12px; fill: #5E5E5E; }
+    .ty { font-size: 13.5px; font-weight: 600; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .rg { font-size: 12px; fill: #5E5E5E; font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+    .v { font-size: 11px; font-weight: 600; }
+    .p { font-size: 10.5px; fill: #5E5E5E; }
+    .note { font-size: 12px; fill: #5E5E5E; }
+    .lg { font-size: 13px; }
+    .ttl { font-size: 15px; font-weight: 600; }
+  </style>
+</defs>
+
+<rect width="100%" height="100%" fill="#fdfdfd"/>
+<text x="84" y="26" class="ttl">ISeqs with a line delta that doesn’t fit in each type</text>
+<rect x="88" y="37" width="14" height="14" rx="2" fill="#D9822B"/>
+<text x="110" y="48" class="lg">every loaded ISeq (~620k)</text>
+<rect x="328" y="37" width="14" height="14" rx="2" fill="#185FA5"/>
+<text x="350" y="48" class="lg">live after boot (~510k)</text>
+<line x1="84" y1="355.96261682242994" x2="876" y2="355.96261682242994" stroke="#E4E4E4" stroke-width="1"/>
+<text x="76" y="359.96261682242994" class="ax" text-anchor="end">1</text>
+<line x1="84" y1="301.5700934579439" x2="876" y2="301.5700934579439" stroke="#E4E4E4" stroke-width="1"/>
+<text x="76" y="305.5700934579439" class="ax" text-anchor="end">10</text>
+<line x1="84" y1="247.17757009345792" x2="876" y2="247.17757009345792" stroke="#E4E4E4" stroke-width="1"/>
+<text x="76" y="251.17757009345792" class="ax" text-anchor="end">100</text>
+<line x1="84" y1="192.78504672897193" x2="876" y2="192.78504672897193" stroke="#E4E4E4" stroke-width="1"/>
+<text x="76" y="196.78504672897193" class="ax" text-anchor="end">1,000</text>
+<line x1="84" y1="138.39252336448598" x2="876" y2="138.39252336448598" stroke="#E4E4E4" stroke-width="1"/>
+<text x="76" y="142.39252336448598" class="ax" text-anchor="end">10,000</text>
+<line x1="84" y1="84.0" x2="876" y2="84.0" stroke="#E4E4E4" stroke-width="1"/>
+<text x="76" y="88.0" class="ax" text-anchor="end">100,000</text>
+<text x="22" y="229" class="ax" text-anchor="middle" transform="rotate(-90 22 229)">ISeqs (log scale)</text>
+<rect x="110.5" y="132.6" width="50.7" height="242.4" fill="#D9822B"/>
+<text x="135.9" y="114.6" class="v" text-anchor="middle" style="fill:#D9822B">12,773</text>
+<text x="135.9" y="127.6" class="p" text-anchor="middle">2.07%</text>
+<rect x="165.2" y="162.4" width="50.7" height="212.6" fill="#185FA5"/>
+<text x="190.5" y="144.4" class="v" text-anchor="middle" style="fill:#185FA5">3,623</text>
+<text x="190.5" y="157.4" class="p" text-anchor="middle">0.71%</text>
+<text x="163.2" y="397" class="ty" text-anchor="middle">uint8_t</text>
+<text x="163.2" y="415" class="rg" text-anchor="middle">0 … 255</text>
+<rect x="268.9" y="114.8" width="50.7" height="260.2" fill="#D9822B"/>
+<text x="294.3" y="96.8" class="v" text-anchor="middle" style="fill:#D9822B">27,094</text>
+<text x="294.3" y="109.8" class="p" text-anchor="middle">4.40%</text>
+<rect x="323.6" y="150.0" width="50.7" height="225.0" fill="#185FA5"/>
+<text x="348.9" y="132.0" class="v" text-anchor="middle" style="fill:#185FA5">6,115</text>
+<text x="348.9" y="145.0" class="p" text-anchor="middle">1.19%</text>
+<text x="321.6" y="397" class="ty" text-anchor="middle">int8_t</text>
+<text x="321.6" y="415" class="rg" text-anchor="middle">−128 … 127</text>
+<rect x="427.3" y="186.0" width="50.7" height="189.0" fill="#D9822B"/>
+<text x="452.7" y="168.0" class="v" text-anchor="middle" style="fill:#D9822B">1,333</text>
+<text x="452.7" y="181.0" class="p" text-anchor="middle">0.22%</text>
+<rect x="482.0" y="186.9" width="50.7" height="188.1" fill="#185FA5"/>
+<text x="507.3" y="168.9" class="v" text-anchor="middle" style="fill:#185FA5">1,283</text>
+<text x="507.3" y="181.9" class="p" text-anchor="middle">0.25%</text>
+<text x="480.0" y="397" class="ty" text-anchor="middle">uint16_t</text>
+<text x="480.0" y="415" class="rg" text-anchor="middle">0 … 65,535</text>
+<rect x="585.7" y="313.6" width="50.7" height="61.4" fill="#D9822B"/>
+<text x="611.1" y="295.6" class="v" text-anchor="middle" style="fill:#D9822B">6</text>
+<text x="611.1" y="308.6" class="p" text-anchor="middle">0.001%</text>
+<text x="665.7" y="357" class="v" text-anchor="middle" style="fill:#185FA5">0</text>
+<text x="665.7" y="370" class="p" text-anchor="middle">0%</text>
+<text x="638.4" y="397" class="ty" text-anchor="middle">int16_t</text>
+<text x="638.4" y="415" class="rg" text-anchor="middle">−32,768 … 32,767</text>
+<text x="769.5" y="357" class="v" text-anchor="middle" style="fill:#D9822B">0</text>
+<text x="769.5" y="370" class="p" text-anchor="middle">0%</text>
+<text x="824.1" y="357" class="v" text-anchor="middle" style="fill:#185FA5">0</text>
+<text x="824.1" y="370" class="p" text-anchor="middle">0%</text>
+<text x="796.8" y="397" class="ty" text-anchor="middle">int32_t</text>
+<text x="796.8" y="415" class="rg" text-anchor="middle">today’s int line_no</text>
+<line x1="84" y1="375" x2="876" y2="375" stroke="#878787" stroke-width="1"/>
+</svg>
